@@ -1,6 +1,6 @@
-# ExamPrep: дизайн-система в Figma
+# Учебные компоненты
 
-Файл Figma: **Diploma** (`eEmIWFxA3osoTxvca04MNs`)
+Файл Figma: **Diploma** (https://www.figma.com/design/eEmIWFxA3osoTxvca04MNs/Diploma?node-id=1-274)
 Страницы: **Page 1** (вайрфреймы) и **Components** (библиотека компонентов).
 
 Документ описывает, что сделано по задачам:
