@@ -21,6 +21,7 @@ import (
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/memstore"
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/postgres"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/session"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 	"github.com/DarkIL1ght/M094Diploma/internal/config"
 	"github.com/DarkIL1ght/M094Diploma/internal/logging"
 )
@@ -85,6 +86,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 
 	// Хранилище: Postgres, если задан DATABASE_URL, иначе память процесса (make run, тесты, CI без базы).
 	var store session.Store
+	var studySvc *study.Service // «Учёба» читает контент из базы: без неё маршрутов нет
 	if cfg.DatabaseURL != "" {
 		pool, err := postgres.Open(ctx, cfg.DatabaseURL)
 		if err != nil {
@@ -97,8 +99,10 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 			return 1
 		}
 		store = postgres.NewSessionStore(pool)
+		studySvc = study.New(postgres.NewStudyStore(pool), study.NoRewards{}) // XP — с геймификацией (B-09)
 	} else {
-		log.Warn("DATABASE_URL не задан: сессии хранятся в памяти процесса и пропадут после перезапуска")
+		log.Warn("DATABASE_URL не задан: сессии хранятся в памяти процесса и пропадут после перезапуска, " +
+			"учебного контента нет (маршруты /api/subjects, /api/topics, /api/sections, /api/search отвечают 404)")
 		store = memstore.New()
 	}
 
@@ -119,7 +123,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		}
 	})
 
-	srv := httpapi.NewServer(httpapi.NewRouter(log, httpapi.Deps{Sessions: sessions, TrustProxy: cfg.TrustProxy}))
+	srv := httpapi.NewServer(httpapi.NewRouter(log, httpapi.Deps{Sessions: sessions, Study: studySvc, TrustProxy: cfg.TrustProxy}))
 	if err := httpapi.Serve(ctx, srv, ln, cfg.ShutdownTimeout, log); err != nil {
 		log.Error("сервер остановился с ошибкой", "error", err)
 		return 1
