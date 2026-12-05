@@ -13,7 +13,8 @@ import tempfile
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-GENERATORS = {"english": "gen_english.py", "tgo": "gen_tgo.py"}
+GENERATORS = {"english": "gen_english.py", "tgo": "gen_tgo.py",
+              "algorithms": "gen_algorithms.py", "databases": "gen_databases.py"}
 LOCK = TOOLS / "seed_ids.lock"
 RETIRED = "retired"
 UPDATE = "python -X utf8 tools/seedgen.py --update-lock"
