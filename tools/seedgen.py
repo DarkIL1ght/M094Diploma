@@ -65,6 +65,15 @@ def section(title, kind, *parts):
 LETTERS = "abcdefghij"
 
 
+def pick(right, wrong, n=4):
+    """Варианты для q(): верный первым, затем до n-1 различных неверных (по тексту, в порядке списка)."""
+    out = [str(right)]
+    for w in map(str, wrong):
+        if w not in out and len(out) < n:
+            out.append(w)
+    return out
+
+
 class Seed:
     """Темы, разделы, общие тексты и вопросы одного предмета."""
 
@@ -96,6 +105,8 @@ class Seed:
         right = opts[0]
         random.Random(qid).shuffle(opts)
         item = {"ext_id": qid, "topic": tid, "kind": "single", "text_md": x["prompt"]}
+        if x.get("code"):
+            item["code_lang"], item["code_source"] = x["code_lang"], x["code"]
         if x.get("passage"):
             item["shared_material"] = self.material(x["passage"])
         if x.get("listen"):
@@ -125,7 +136,10 @@ def _h(*parts):
 
 def lock_entry(q):
     right = next(o["text_md"] for o in q["options"] if o["is_correct"])
-    cond = _h(q["text_md"], q.get("shared_material", ""), q.get("listen_text", ""), right)
+    parts = [q["text_md"], q.get("shared_material", ""), q.get("listen_text", ""), right]
+    if q.get("code_source"):  # у старых вопросов кода нет — их хэш не меняется
+        parts.append(q["code_source"])
+    cond = _h(*parts)
     return " ".join([cond] + [f"{o['ext_id']}={_h(o['text_md'])}" for o in q["options"]])
 
 

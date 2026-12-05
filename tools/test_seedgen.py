@@ -81,6 +81,18 @@ class SeedTopicTest(unittest.TestCase):
         self.assertEqual([q["ext_id"] for q in s.questions], ["en-1-q2"])
         self.assertEqual(s.questions[0]["explanation_md"], "Пояснение пока не написано. Верный ответ: **c**.")
 
+    def test_code_goes_to_code_fields_and_condition_hash(self):
+        s = seedgen.Seed("algorithms", "alg")
+        s.topic(1, 1, "T", [seedgen.section("S", "lesson", "x")],
+                [{"sub": 0, "prompt": "Что выведет?", "options": ["1", "2"], "code": "print(1)", "code_lang": "python"}])
+        qn = s.questions[0]
+        self.assertEqual((qn["code_lang"], qn["code_source"]), ("python", "print(1)"))
+        other = dict(qn, code_source="print(2)")
+        self.assertNotEqual(seedgen.lock_entry(qn).split()[0], seedgen.lock_entry(other).split()[0])
+
+    def test_pick_keeps_right_first_and_distinct_wrong(self):
+        self.assertEqual(seedgen.pick(3, [3, "4", 4, 5, 6, 7]), ["3", "4", "5", "6"])
+
 
 class GeneratedSeedTest(unittest.TestCase):
     @classmethod
