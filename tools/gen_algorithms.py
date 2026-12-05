@@ -620,7 +620,7 @@ def topic_complexity(rng):
     terms = [("n³", 6), ("n²", 5), ("n log n", 4), ("n", 3), ("√n", 2), ("log n", 1), ("2ⁿ", 7)]
     for _ in range(7):
         chosen = rng.sample(terms, 3)
-        expr = " + ".join(f"{rng.randint(2, 50)}{t}" for t, _ in chosen) + f" + {rng.randint(10, 999)}"
+        expr = " + ".join(f"{rng.randint(2, 50)}{'·' if t[0].isdigit() else ''}{t}" for t, _ in chosen) + f" + {rng.randint(10, 999)}"
         top = max(chosen, key=lambda t: t[1])[0]
         others = [f"O({t})" for t, _ in chosen if t != top]
         qs.append(q(0, f"Упростите оценку: `f(n) = {expr}`.",

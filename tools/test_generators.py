@@ -4,6 +4,7 @@ python -X utf8 -m unittest discover -s tools -p "test_*.py"
 """
 import contextlib
 import io
+import re
 import sqlite3
 import sys
 import unittest
@@ -71,6 +72,22 @@ class DatabasesTest(unittest.TestCase):
             rows = db.execute(last).fetchall()
             got = str(len(rows)) if qn["text_md"].startswith("Сколько") else gen_databases.fmt(rows)
             self.assertEqual(got, unquote(right(qn)), qn["ext_id"])
+
+    def test_order_by_nullable_column_says_where_nulls_go(self):
+        """SQLite и PostgreSQL ставят NULL в разные концы: место NULL в ответе задаётся явно (NULLS FIRST/LAST)."""
+        for qn in self.seed.questions:
+            if qn.get("code_lang") != "sql" or "order by" not in qn["code_source"]:
+                continue
+            db = sqlite3.connect(":memory:")
+            db.executescript(self.scripts.get(qn.get("shared_material"), ""))
+            nullable = {c[1] for (t,) in db.execute("select name from sqlite_master where type = 'table'")
+                        for c in db.execute(f"pragma table_info({t})")
+                        if db.execute(f"select count(*) from {t} where {c[1]} is null").fetchone()[0]}
+            for clause in re.findall(r"order by (.+?)(?: limit|\)|$)", qn["code_source"]):
+                for key in clause.split(","):
+                    col = key.split()[0].split(".")[-1]
+                    if col in nullable:
+                        self.assertIn("nulls", key, qn["ext_id"])
 
     def test_volume_and_real_explanations(self):
         per_topic = {}

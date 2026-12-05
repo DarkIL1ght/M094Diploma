@@ -464,7 +464,8 @@ def topic_architecture(rng):
         ("Что такое ACID-совместимая СУБД?", 1,
          ["Гарантирует атомарность, согласованность, изоляцию и долговечность транзакций",
           "Хранит данные только в памяти", "Не допускает NULL", "Поддерживает только SELECT"],
-         "Подробнее — в теме о транзакциях."),
+         "ACID: Atomicity (атомарность — всё или ничего), Consistency (согласованность — ограничения соблюдены), "
+         "Isolation (изоляция параллельных транзакций), Durability (долговечность после COMMIT)."),
     ]
     return "Архитектура СУБД", sections, [q(s, t, o, e, lang="") for t, s, o, e in a]
 
@@ -906,7 +907,8 @@ def topic_transactions(rng):
          "READ COMMITTED видит только зафиксированные данные."),
         ("Какой уровень изоляции исключает все три аномалии чтения?", 1, ["SERIALIZABLE", "REPEATABLE READ",
                                                                          "READ COMMITTED", "READ UNCOMMITTED"],
-         "Сериализуемый: результат как при последовательном выполнении."),
+         "Сериализуемый: результат как при последовательном выполнении. Так по стандарту SQL-92; в PostgreSQL "
+         "REPEATABLE READ (снимок MVCC) тоже исключает фантомы."),
         ("Что такое взаимная блокировка (deadlock)?", 1,
          ["Две транзакции ждут блокировки, удерживаемые друг другом", "Транзакция ждёт диска",
           "Таблица заблокирована администратором", "Ошибка синтаксиса в транзакции"],
@@ -981,7 +983,7 @@ def topic_indexes(rng):
                     [f"`{right}`"] + [f"`{w}`" for w in wrong],
                     f"Индекс (a, b, c) упорядочен сначала по a — используется, если в условии есть левый префикс. "
                     f"`{right}` его содержит; остальные условия не задают a (или прячут его в выражение/OR). "
-                    f"Проверено `EXPLAIN QUERY PLAN` в SQLite."))
+                    f"Это правило левого префикса."))
     for i in range(4):
         right = UNUSABLE[i]
         wrong = rng.sample(USABLE, 3)
@@ -989,8 +991,8 @@ def topic_indexes(rng):
         qs.append(q(1, f"Таблица `t(a, b, c, d)` и индекс `create index ix on t (a, b, c)`. При каком условии "
                        f"индекс **не** поможет и будет полный просмотр?",
                     [f"`{right}`"] + [f"`{w}`" for w in wrong],
-                    f"В `{right}` нет условия на первый столбец индекса a в «чистом» виде — по B-дереву (a, b, c) "
-                    f"искать не с чего. Проверено `EXPLAIN QUERY PLAN` в SQLite."))
+                    f"В `{right}` нет условия на первый столбец индекса a в «чистом» виде — по правилу левого префикса "
+                    f"искать в B-дереве (a, b, c) не с чего."))
     for m, n in ((100, 1_000_000), (200, 10_000_000), (50, 100_000), (500, 10 ** 9), (10, 5000), (300, 20_000)):
         h = 1
         while m ** h < n:
@@ -1174,9 +1176,13 @@ def topic_where(rng):
 
 
 def flip(order):
-    """Ошибка направления: первый ключ сортировки в обратную сторону."""
+    """Ошибка направления: первый ключ сортировки в обратную сторону (NULLS FIRST/LAST сохраняется)."""
     first, rest = order.split(", ")
-    return (first[:-5] if first.endswith(" desc") else first + " desc") + ", " + rest
+    col, *mods = first.split(" ", 1)
+    mods = mods[0] if mods else ""
+    if mods.startswith("desc"):
+        return f"{col}{mods[4:]}, {rest}"
+    return f"{col} desc{' ' + mods if mods else ''}, {rest}"
 
 
 def topic_group(rng):
@@ -1198,14 +1204,16 @@ def topic_group(rng):
         ),
     ]
     qs = []
-    for order in ("year desc, name", "year, name", "city, name", "scholarship desc, name", "city desc, id"):
+    for order in ("year desc, name", "year, name", "city nulls last, name", "scholarship desc nulls first, name",
+                  "city desc nulls first, id"):
         qs.append(sqlq(0, UNI, f"select name from students order by {order} limit 3",
                        [f"select name from students order by {flip(order)} limit 3",
                         "select name from students order by name limit 3",
-                        f"select name from students order by {order.split(',')[0]} limit 3"],
+                        f"select name from students order by {order.split(',')[0]} limit 3",
+                        f"select name from students order by {order.replace(' nulls last', ' nulls first') if 'last' in order else order.replace(' nulls first', ' nulls last')} limit 3"],
                        lambda rows, order=order: f"Сортировка `{order}`" + (
-                           "; в SQLite NULL идёт первым при возрастании и последним при убывании" if "city" in order
-                           or "scholarship" in order else "") + f". Первые три: {fmt(rows)}."))
+                           "; NULLS FIRST/LAST задаёт место NULL явно (как по умолчанию в PostgreSQL: при ASC — в "
+                           "конце, при DESC — в начале)" if "nulls" in order else "") + f". Первые три: {fmt(rows)}."))
     qs.append(sqlq(1, UNI, "select city, count(*) from students group by city",
                    ["select distinct city from students where city is not null", "select * from students"],
                    "Групп столько, сколько различных значений city, включая одну группу NULL: 5.", count=True))
@@ -1243,9 +1251,11 @@ def topic_group(rng):
         sqlq(1, UNI, "select course_id, max(score) from grades group by course_id order by max(score) desc limit 1",
              ["select course_id, max(score) from grades group by course_id order by course_id limit 1"],
              "Максимум по курсам: 1 — 95, 2 — 92, 3 — 90; сверху курс 1.", extra=["2, 92", "1, 6"]),
-        sqlq(1, UNI, "select group_id, count(*) from students group by group_id order by group_id",
-             ["select group_id, count(*) from students where group_id is not null group by group_id order by group_id"],
-             "NULL-значения group_id собираются в отдельную группу (Марат); в SQLite она первая при ORDER BY."),
+        sqlq(1, UNI, "select group_id, count(*) from students group by group_id order by group_id nulls last",
+             ["select group_id, count(*) from students where group_id is not null group by group_id order by group_id",
+              "select group_id, count(*) from students group by group_id order by group_id nulls first"],
+             "NULL-значения group_id собираются в отдельную группу (Марат); NULLS LAST ставит её в конец (так по "
+             "умолчанию при ASC в PostgreSQL)."),
     ]
     return "SQL: сортировка и группировка", sections, qs
 
