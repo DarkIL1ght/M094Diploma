@@ -1,3 +1,42 @@
 [
-  {"ext_id": "tgo-percent", "title": "Проценты и доли", "position": 1}
+  {
+    "ext_id": "tgo-0",
+    "title": "Критическое мышление: математика",
+    "position": 1
+  },
+  {
+    "ext_id": "tgo-1",
+    "title": "Аналитическое мышление: работа с текстом",
+    "position": 2
+  },
+  {
+    "ext_id": "tgo-2",
+    "title": "Текстовые задачи",
+    "position": 3
+  },
+  {
+    "ext_id": "tgo-3",
+    "title": "Таблицы, графики, диаграммы",
+    "position": 4
+  },
+  {
+    "ext_id": "tgo-4",
+    "title": "Логические задачи",
+    "position": 5
+  },
+  {
+    "ext_id": "tgo-5",
+    "title": "Комбинаторика, вероятность, закономерности",
+    "position": 6
+  },
+  {
+    "ext_id": "tgo-6",
+    "title": "Анализ текста",
+    "position": 7
+  },
+  {
+    "ext_id": "tgo-7",
+    "title": "Язык и аргументация",
+    "position": 8
+  }
 ]

@@ -3,6 +3,7 @@ package content_test
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -50,6 +51,13 @@ func TestReadValidSeed(t *testing.T) {
 	}
 	if q := s.Questions[0]; q.Options[0].Position != 1 || q.Options[1].Position != 2 {
 		t.Errorf("позиция варианта — его место в списке: %+v", q.Options)
+	}
+}
+
+// Seed из репозитория (в том числе сгенерированный tools/gen_*.py) проходит проверку без базы.
+func TestRepositorySeedIsValid(t *testing.T) {
+	if _, err := content.Read(os.DirFS("../../../content/seed")); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -1,9 +1,450 @@
 [
   {
-    "ext_id": "en-tenses-perfect-vs-past",
-    "topic": "en-tenses",
-    "title": "Finished time or unfinished time?",
+    "ext_id": "en-1-s1",
+    "topic": "en-1",
+    "title": "Артикли a / an / the",
     "position": 1,
-    "body_md": "Use the **Past Simple** when the time is finished and stated or clear: *yesterday*, *last year*, *in 2020*, *two days ago*.\n\nUse the **Present Perfect** (*have/has + past participle*) when the time is not stated or is still going on: *ever*, *never*, *already*, *yet*, *since*, *for*, *this week*.\n\n- I **saw** that film last night.\n- I **have seen** that film twice.\n- She **has worked** here since 2022."
+    "body_md": "- **a / an** — один из многих, впервые упоминаем: `a book`, `an hour` (an — перед гласным **звуком**).\n- **the** — конкретный, уже известный или единственный: `the sun`, `the book I bought`.\n- **без артикля** — исчисляемые во множественном и неисчисляемые в общем смысле: `Cats like fish.`, `Water is vital.`\n\n> a university (звук [ju:]), an honest man (h не читается)."
+  },
+  {
+    "ext_id": "en-1-s2",
+    "topic": "en-1",
+    "title": "Предлоги времени и места",
+    "position": 2,
+    "body_md": "| Предлог | Время | Место |\n|---|---|---|\n| at | at 7 o'clock, at night, at the weekend | at the door, at work, at the station |\n| on | on Monday, on 5 May, on my birthday | on the table, on the wall, on the second floor |\n| in | in May, in 2026, in the morning, in summer | in the room, in Almaty, in a box |\n\nПорядок от точного к общему: **at** (точка) → **on** (день, поверхность) → **in** (период, пространство)."
+  },
+  {
+    "ext_id": "en-1-s3",
+    "topic": "en-1",
+    "title": "Модальные глаголы",
+    "position": 3,
+    "body_md": "| Глагол | Значение | Пример |\n|---|---|---|\n| can / could | умение, возможность, просьба | She can swim. Could you help me? |\n| must | обязанность по мнению говорящего, уверенность | I must finish it. He must be tired. |\n| have to | обязанность по обстоятельствам | I have to wear a uniform. |\n| should | совет | You should see a doctor. |\n| may / might | разрешение, предположение | It might rain. |\n| mustn't / don't have to | запрет / нет необходимости | You mustn't smoke. You don't have to come. |\n\nПосле модального глагола — инфинитив **без to**: `He can swim`, не `He can to swim`."
+  },
+  {
+    "ext_id": "en-1-s4",
+    "topic": "en-1",
+    "title": "Условные предложения",
+    "position": 4,
+    "body_md": "| Тип | Если-часть | Главная часть | Смысл |\n|---|---|---|---|\n| Zero | Present Simple | Present Simple | общая истина |\n| First | Present Simple | will + V | реальное будущее |\n| Second | Past Simple | would + V | нереальное настоящее |\n| Third | Past Perfect | would have + V3 | нереальное прошлое |\n\n> If I had more time, I would learn Japanese. If I had known, I would have helped.\n\nПосле **if** будущее время не ставится: `If it rains, we will stay home`."
+  },
+  {
+    "ext_id": "en-1-s5",
+    "topic": "en-1",
+    "title": "Пассивный залог",
+    "position": 5,
+    "body_md": "Формула: **be + V3** (третья форма). Время показывает глагол `be`.\n\n| Время | Пассив |\n|---|---|\n| Present Simple | The room is cleaned every day. |\n| Past Simple | The bridge was built in 1990. |\n| Present Perfect | The work has been done. |\n| Future Simple | The results will be published. |\n| с модальным | It must be checked. |"
+  },
+  {
+    "ext_id": "en-1-s6",
+    "topic": "en-1",
+    "title": "Словообразование и лексика",
+    "position": 6,
+    "body_md": "| Суффикс | Часть речи | Пример |\n|---|---|---|\n| -tion, -ment, -ness, -ity | существительное | decision, development, kindness, ability |\n| -ful, -less, -ous, -able, -ive | прилагательное | useful, careless, dangerous, readable, active |\n| -ly | наречие | quickly, carefully |\n| -ize, -en | глагол | realize, strengthen |\n\n- Приставки отрицания: `un-` (unhappy), `in-/im-` (impossible), `dis-` (disagree), `ir-` (irregular).\n- Частые phrasal verbs: `look for` — искать, `give up` — бросить, `put off` — отложить, `find out` — выяснить, `turn down` — отклонить."
+  },
+  {
+    "ext_id": "en-1-s7",
+    "topic": "en-1",
+    "title": "Шпаргалка",
+    "position": 7,
+    "body_md": "- an — перед гласным **звуком**: an hour, a university.\n- at 5 pm / on Monday / in May.\n- Модальный глагол + V без to.\n- Second: If + Past, would + V. Third: If + Past Perfect, would have + V3.\n- Passive: be (в нужном времени) + V3."
+  },
+  {
+    "ext_id": "en-2-s1",
+    "topic": "en-2",
+    "title": "Как читать текст на тесте",
+    "position": 1,
+    "body_md": "### Порядок работы\n\n- Сначала прочитайте **вопросы**, потом текст: так вы знаете, что искать.\n- Вопрос о главной мысли — ответ охватывает весь текст, а не один абзац.\n- Вопрос о детали — найдите ключевое слово вопроса в тексте и читайте рядом.\n- **True / False / Not given**: «not given» — в тексте об этом нет ни слова.\n\n### Ловушки\n\n- Вариант дословно повторяет слова текста, но меняет смысл (например, weekdays ↔ weekends).\n- Слова-обобщения: always, all, never, only — проверяйте, сказано ли так в тексте.\n- Синонимы: в тексте `doubled`, в ответе `increased twofold`."
+  },
+  {
+    "ext_id": "en-2-s2",
+    "topic": "en-2",
+    "title": "Шпаргалка",
+    "position": 2,
+    "body_md": "| Тип вопроса | Что делать |\n|---|---|\n| Main idea | общая тема всех абзацев |\n| Detail | ключевое слово → место в тексте |\n| Vocabulary in context | подставьте вариант в предложение |\n| Inference | вывод, который следует из текста, но не сказан прямо |\n| True / False / Not given | не додумывать из своих знаний |"
+  },
+  {
+    "ext_id": "en-3-s1",
+    "topic": "en-3",
+    "title": "Как слушать запись",
+    "position": 1,
+    "body_md": "### Порядок работы\n\n- До прослушивания прочитайте вопрос и варианты: заранее понятно, что ловить (время, место, причину).\n- Первое прослушивание — общий смысл, второе — детали. На пробном КТ запись можно включить **2 раза**.\n- Ответ часто звучит **после** поправки: «not platform 2, but platform 4», «a bit earlier?».\n\n### Ловушки\n\n- В записи звучат несколько чисел и времён — верное то, на котором остановились.\n- Варианты-отвлекатели повторяют слова из записи, но в другом смысле.\n- Время: `half past three` = 3:30, `a quarter to five` = 4:45.\n\n> Записи озвучивает синтез речи браузера. Расшифровка появляется после ответа."
+  },
+  {
+    "ext_id": "en-4-s1",
+    "topic": "en-4",
+    "title": "Collocations: make, do, take, have",
+    "position": 1,
+    "body_md": "| Глагол | С чем сочетается |\n|---|---|\n| make | a decision, a mistake, progress, money, a plan, an effort, a phone call |\n| do | homework, research, business, your best, the shopping, an exercise |\n| take | an exam, a photo, a break, part in, a risk, notes |\n| have | a meeting, a rest, breakfast, a look, fun, a problem |\n\nПравило «make — создаём результат, do — выполняем действие» помогает, но collocations лучше запоминать целиком."
+  },
+  {
+    "ext_id": "en-4-s2",
+    "topic": "en-4",
+    "title": "Предлоги после слов",
+    "position": 2,
+    "body_md": "| Слово | Предлог | Пример |\n|---|---|---|\n| interested | in | She is interested in data science. |\n| depend | on | It depends on the weather. |\n| good / bad | at | He is good at maths. |\n| afraid | of | I'm afraid of dogs. |\n| responsible | for | Who is responsible for this project? |\n| different | from | This is different from what I expected. |\n| listen | to | Listen to me carefully. |"
+  },
+  {
+    "ext_id": "en-4-s3",
+    "topic": "en-4",
+    "title": "Слова, которые путают",
+    "position": 3,
+    "body_md": "| Пара | Разница |\n|---|---|\n| affect / effect | affect — глагол (влиять), effect — существительное (эффект) |\n| borrow / lend | borrow — брать в долг, lend — давать в долг |\n| say / tell | say something, tell somebody something |\n| rise / raise | rise — подниматься (само), raise — поднимать (что-то) |\n| economic / economical | economic — экономический, economical — экономный |\n| actually / currently | actually — на самом деле, currently — в настоящее время |"
+  },
+  {
+    "ext_id": "en-4-s4",
+    "topic": "en-4",
+    "title": "Синонимы и phrasal verbs",
+    "position": 4,
+    "body_md": "| Слово | Синоним |\n|---|---|\n| essential | necessary, vital |\n| increase | rise, grow |\n| obtain | get, receive |\n| purpose | aim, goal |\n| frequently | often |\n\n| Phrasal verb | Значение |\n|---|---|\n| carry out | выполнять, проводить (research) |\n| come up with | придумать (идею) |\n| look forward to | ждать с нетерпением (+ -ing) |\n| set up | основать, создать |\n| run out of | закончиться (запас) |"
+  },
+  {
+    "ext_id": "en-4-s5",
+    "topic": "en-4",
+    "title": "Шпаргалка",
+    "position": 5,
+    "body_md": "- make a decision / a mistake; do homework / research; take an exam; have a meeting.\n- interested **in**, depend **on**, good **at**, responsible **for**, different **from**.\n- affect (v) / effect (n); borrow (взять) / lend (дать).\n- look forward to **+ -ing**: I look forward to hearing from you."
+  },
+  {
+    "ext_id": "en-5-s1",
+    "topic": "en-5",
+    "title": "Степени сравнения",
+    "position": 1,
+    "body_md": "| Прилагательное | Сравнительная | Превосходная |\n|---|---|---|\n| короткое: cheap, big, easy | cheaper, bigger, easier | the cheapest, the biggest, the easiest |\n| длинное: difficult, expensive | more difficult | the most difficult |\n| исключения: good, bad, far | better, worse, further/farther | the best, the worst, the furthest |\n\n- Сравнение двух: `than` — `Astana is colder than Almaty.`\n- Равенство: `as … as`, отрицание `not as … as` — `Today is not as cold as yesterday.`\n- Усиление: `much / far / a lot` + сравнительная — `much better`, не `very better`.\n- «Чем больше…, тем…»: `The more you read, the better you write.`"
+  },
+  {
+    "ext_id": "en-5-s2",
+    "topic": "en-5",
+    "title": "Герундий и инфинитив",
+    "position": 2,
+    "body_md": "| После чего | Форма | Примеры |\n|---|---|---|\n| enjoy, mind, avoid, finish, keep, suggest, give up | V-ing | I enjoy reading. Would you mind waiting? |\n| want, decide, hope, promise, plan, agree, refuse | to + V | She decided to leave. |\n| предлог (at, of, about, without…) | V-ing | good at solving, without saying |\n| It's no use / It's worth / can't help | V-ing | It's worth trying. |\n\nСмысл меняется: `stop doing` — перестать делать; `stop to do` — остановиться, чтобы сделать. `remember doing` — помнить, что сделал; `remember to do` — не забыть сделать."
+  },
+  {
+    "ext_id": "en-5-s3",
+    "topic": "en-5",
+    "title": "Косвенная речь",
+    "position": 3,
+    "body_md": "| Прямая речь | Косвенная (после said / told) |\n|---|---|\n| Present Simple: «I am tired» | Past Simple: she said (that) she was tired |\n| Present Perfect / Past Simple | Past Perfect: she said she had finished |\n| will / can | would / could |\n| tomorrow, here, this | the next day, there, that |\n\n- `say` — без дополнения: `He said that…`; `tell` — с дополнением: `He told me that…`.\n- Вопрос становится прямым порядком слов: `She asked where I lived` (не `where did I live`).\n- Вопрос «да / нет» — через `if / whether`: `He asked if I liked jazz.`\n- Просьба и приказ — инфинитив: `told us (not) to be late`."
+  },
+  {
+    "ext_id": "en-5-s4",
+    "topic": "en-5",
+    "title": "Относительные придаточные",
+    "position": 4,
+    "body_md": "| Слово | Для чего | Пример |\n|---|---|---|\n| who | люди | The woman who lives next door… |\n| which | предметы, животные | The laptop which I bought… |\n| that | люди и предметы (не после запятой) | The book that I told you about… |\n| whose | чей | The man whose car was stolen… |\n| where / when | место / время | the café where we met, the day when we arrived |\n\nЕсли придаточное в запятых (дополнительная информация), `that` нельзя: `My brother, who lives in Almaty, …`."
+  },
+  {
+    "ext_id": "en-5-s5",
+    "topic": "en-5",
+    "title": "Quantifiers: much, many, few, little",
+    "position": 5,
+    "body_md": "| Исчисляемые | Неисчисляемые | Смысл |\n|---|---|---|\n| many | much | много (чаще в вопросах и отрицаниях) |\n| a few | a little | немного, но достаточно |\n| few | little | мало, почти нет |\n| a lot of / plenty of | a lot of / plenty of | много (в утверждениях) |\n\n- `some` — в утверждениях, `any` — в вопросах и отрицаниях: `There isn't any sugar.`\n- `every / each` + единственное число: `Every student has a laptop.`"
+  },
+  {
+    "ext_id": "en-5-s6",
+    "topic": "en-5",
+    "title": "Времена: смешанная практика",
+    "position": 6,
+    "body_md": "- Есть законченное время в прошлом (yesterday, in 2022, ago) — **Past Simple**; результат или опыт без времени (ever, so far, already) — **Present Perfect**.\n- Действие раньше другого прошлого действия — **Past Perfect**: `When I arrived, the train had left.`\n- Длится до сейчас — **Present Perfect Continuous**: `I've been waiting for two hours.`\n- Будущее: `will` — решение в момент речи и прогноз; `be going to` — план или признаки; Present Continuous — договорённость.\n- К моменту в будущем — **Future Perfect**: `By next year she will have finished.`\n\n> Подробная теория по временам — в теме «Времена глагола (Tenses)»."
+  },
+  {
+    "ext_id": "en-5-s7",
+    "topic": "en-5",
+    "title": "Шпаргалка",
+    "position": 7,
+    "body_md": "- cheap → cheaper → the cheapest; difficult → more difficult → the most difficult; good → better → the best.\n- enjoy / mind / avoid + V-ing; want / decide / promise + to V.\n- Косвенная речь: время на шаг назад, said (that) / told me (that), прямой порядок слов в вопросе.\n- who — люди, which — предметы, whose — чей, where — место; после запятой без that.\n- much / little — неисчисляемые, many / few — исчисляемые; a few / a little — «немного, но есть»."
+  },
+  {
+    "ext_id": "en-6-s1",
+    "topic": "en-6",
+    "title": "Настоящее: Simple, Continuous, Perfect, Perfect Continuous",
+    "position": 1,
+    "body_md": "| Время | Формула | Когда | Пример |\n|---|---|---|---|\n| Present Simple | V / V+s | привычки, факты, расписания | She works in a bank. |\n| Present Continuous | am/is/are + V-ing | сейчас, временно, планы на будущее | I'm reading a great book. |\n| Present Perfect | have/has + V3 | результат к настоящему, опыт, «уже/ещё не» | I have lost my keys. |\n| Present Perfect Continuous | have/has been + V-ing | длится до сих пор (for/since), процесс | She has been studying for three hours. |\n\n- Глаголы состояния (know, like, want, believe, own, need) обычно **не** ставятся в Continuous: `I know`, не `I am knowing`.\n- Present Perfect не сочетается с точным прошлым временем: `I saw him yesterday`, не `I have seen him yesterday`."
+  },
+  {
+    "ext_id": "en-6-s2",
+    "topic": "en-6",
+    "title": "Прошедшее: Simple, Continuous, Perfect, Perfect Continuous",
+    "position": 2,
+    "body_md": "| Время | Формула | Когда | Пример |\n|---|---|---|---|\n| Past Simple | V2 / V+ed | завершённое действие в прошлом, цепочка событий | He came home and had dinner. |\n| Past Continuous | was/were + V-ing | процесс в момент в прошлом, фон | I was sleeping when you called. |\n| Past Perfect | had + V3 | раньше другого прошлого действия | The film had started when we arrived. |\n| Past Perfect Continuous | had been + V-ing | длилось до момента в прошлом | They had been waiting for an hour. |\n\n`used to + V` — прошлая привычка, которой больше нет: `I used to live in Taraz`."
+  },
+  {
+    "ext_id": "en-6-s3",
+    "topic": "en-6",
+    "title": "Будущее: will, be going to, Continuous, Perfect",
+    "position": 3,
+    "body_md": "| Форма | Когда | Пример |\n|---|---|---|\n| will + V | решение в момент речи, обещание, прогноз-мнение | I'll help you. I think it will rain. |\n| be going to + V | намерение, прогноз по признакам | Look at the clouds — it's going to rain. |\n| Present Continuous | договорённость | I'm meeting Asel at six. |\n| Present Simple | расписание | The train leaves at 7:40. |\n| Future Continuous | процесс в момент в будущем | This time tomorrow I'll be flying to Seoul. |\n| Future Perfect | завершится к моменту в будущем | By June I will have finished the course. |\n\nПосле **when, if, as soon as, before, after, until** о будущем — Present Simple: `I'll call you when I arrive`."
+  },
+  {
+    "ext_id": "en-6-s4",
+    "topic": "en-6",
+    "title": "Маркеры времени",
+    "position": 4,
+    "body_md": "| Маркер | Время |\n|---|---|\n| always, usually, often, every day | Present Simple |\n| now, at the moment, Look!, Listen! | Present Continuous |\n| already, yet, just, ever, never, so far, recently | Present Perfect |\n| for, since, how long, all day | Perfect Continuous |\n| yesterday, ago, last week, in 2019 | Past Simple |\n| by the time, before (в прошлом) | Past Perfect |\n| tomorrow, next year, soon | Future |\n| by + момент в будущем | Future Perfect |"
+  },
+  {
+    "ext_id": "en-6-s5",
+    "topic": "en-6",
+    "title": "Согласование времён",
+    "position": 5,
+    "body_md": "Если главный глагол в прошедшем (said, thought, knew), время в придаточном «сдвигается» на шаг назад.\n\n| Было | Стало |\n|---|---|\n| Present Simple | Past Simple |\n| Present Continuous | Past Continuous |\n| Present Perfect / Past Simple | Past Perfect |\n| will | would |\n| can / may | could / might |\n\n> He thought that she was at home. I knew he would help."
+  },
+  {
+    "ext_id": "en-6-s6",
+    "topic": "en-6",
+    "title": "Шпаргалка",
+    "position": 6,
+    "body_md": "- Simple — факт/привычка; Continuous — процесс; Perfect — результат к моменту; Perfect Continuous — длительность до момента.\n- yesterday / ago / in 2019 → Past Simple, не Present Perfect.\n- for + период, since + начало.\n- when / if / until + Present Simple о будущем.\n- said → сдвиг времени назад: is → was, will → would."
+  },
+  {
+    "ext_id": "en-7-s1",
+    "topic": "en-7",
+    "title": "Главная мысль и заголовок",
+    "position": 1,
+    "body_md": "- Главная мысль обычно стоит в первом или последнем абзаце; середина её раскрывает.\n- Верный заголовок охватывает **весь** текст. Слишком узкий вариант описывает один абзац, слишком широкий — тему вообще.\n- Проверка: подходит ли вариант к каждому абзацу? Если хотя бы к одному нет — это не главная мысль."
+  },
+  {
+    "ext_id": "en-7-s2",
+    "topic": "en-7",
+    "title": "Детали и перефразирование",
+    "position": 2,
+    "body_md": "- Ответ на вопрос о детали почти всегда **перефразирован**: в тексте `doubled`, в варианте `increased twofold`.\n- Ищите в тексте ключевое слово вопроса: имя, число, дату, название — и читайте 2–3 предложения рядом.\n- Вариант, который повторяет слова текста дословно, часто ловушка: проверьте, не изменён ли смысл."
+  },
+  {
+    "ext_id": "en-7-s3",
+    "topic": "en-7",
+    "title": "Вывод (inference)",
+    "position": 3,
+    "body_md": "Вопросы `What can be inferred…`, `The author suggests…`, `It is implied that…` — ответа нет прямым текстом, но он **обязательно следует** из сказанного.\n\n- Отбрасывайте варианты, для которых нужны знания «из жизни», а не из текста.\n- Отбрасывайте слишком сильные утверждения: all, always, never, the only."
+  },
+  {
+    "ext_id": "en-7-s4",
+    "topic": "en-7",
+    "title": "Слово в контексте и отношение автора",
+    "position": 4,
+    "body_md": "- Значение слова: подставьте каждый вариант вместо слова — смысл предложения не должен поменяться.\n- Отношение автора: ищите оценочные слова — fortunately, surprisingly, unfortunately, worrying, promising.\n- Цель абзаца: to give an example, to compare, to explain a cause, to describe a problem, to propose a solution."
+  },
+  {
+    "ext_id": "en-7-s5",
+    "topic": "en-7",
+    "title": "True / False / Not given",
+    "position": 5,
+    "body_md": "| Ответ | Когда |\n|---|---|\n| True | текст говорит то же самое (другими словами) |\n| False | текст говорит противоположное |\n| Not given | в тексте об этом нет информации — даже если в жизни это правда |"
+  },
+  {
+    "ext_id": "en-7-s6",
+    "topic": "en-7",
+    "title": "Шпаргалка",
+    "position": 6,
+    "body_md": "- Сначала вопросы, потом текст.\n- Главная мысль — подходит ко всем абзацам.\n- Деталь — ключевое слово → соседние предложения.\n- Inference — следует из текста, без внешних знаний.\n- Not given ≠ False."
+  },
+  {
+    "ext_id": "en-8-s1",
+    "topic": "en-8",
+    "title": "Числа, даты, время и цены",
+    "position": 1,
+    "body_md": "| Звучит | Пишем |\n|---|---|\n| thirteen / thirty | 13 / 30 — ударение: thirTEEN, THIRty |\n| a quarter past six / twenty to eight | 6:15 / 7:40 |\n| the twenty-first of March | 21 March |\n| two thousand and five | 2005 |\n| nine ninety-nine | 9.99 |\n| double three | 33 (в телефонах) |\n\nЧасто звучат два числа: сначала неверное, потом поправка — `not 15, sorry, 50`. Верное — последнее."
+  },
+  {
+    "ext_id": "en-8-s2",
+    "topic": "en-8",
+    "title": "Мнение и намерение говорящего",
+    "position": 2,
+    "body_md": "- Мнение выдают слова: `I'd rather…`, `To be honest…`, `I'm not keen on…`, `It's worth it`, `I can't stand…`.\n- Согласие и несогласие: `Exactly`, `Fair enough` vs. `I'm not so sure`, `I see your point, but…`.\n- Намерение: `I'm thinking of…`, `I've decided to…`, `I might…` (неуверенно).\n\n> «I suppose it's fine» — вежливое, но слабое согласие; «It's absolutely perfect» — сильное."
+  },
+  {
+    "ext_id": "en-8-s3",
+    "topic": "en-8",
+    "title": "Объявления и инструкции",
+    "position": 3,
+    "body_md": "- В объявлениях важны: что изменилось, где, когда, что нужно сделать слушателю.\n- Слова-сигналы: `please note`, `instead of`, `due to`, `make sure`, `don't forget`.\n- В инструкциях порядок действий: `first`, `then`, `after that`, `finally`."
+  },
+  {
+    "ext_id": "en-9-s1",
+    "topic": "en-9",
+    "title": "Существительные и прилагательные",
+    "position": 1,
+    "body_md": "| Из чего | Суффикс | Пример |\n|---|---|---|\n| глагол → сущ. | -tion / -sion, -ment, -ance / -ence, -er / -or | inform → information, agree → agreement, perform → performance, teach → teacher |\n| прил. → сущ. | -ness, -ity, -dom | happy → happiness, possible → possibility, free → freedom |\n| сущ. → прил. | -ful, -less, -al, -ous, -y | success → successful, home → homeless, nature → natural, fame → famous, cloud → cloudy |\n| глагол → прил. | -able / -ible, -ive | accept → acceptable, create → creative |\n\nМесто в предложении подсказывает часть речи: после артикля — существительное, перед существительным — прилагательное, при глаголе — наречие."
+  },
+  {
+    "ext_id": "en-9-s2",
+    "topic": "en-9",
+    "title": "Приставки и наречия",
+    "position": 2,
+    "body_md": "| Приставка | Значение | Пример |\n|---|---|---|\n| un-, in-, im-, il-, ir-, dis- | не- | unfair, invisible, impatient, illegal, irresponsible, dishonest |\n| mis- | неправильно | misunderstand, misspell |\n| re- | снова | rewrite, rebuild |\n| over- / under- | слишком / недостаточно | overcook, underestimate |\n| pre- / post- | до / после | prepaid, postgraduate |\n\nНаречие: прилагательное + **-ly** (`careful → carefully`, `easy → easily`). Исключения: `good → well`, `fast → fast`, `hard → hard`."
+  },
+  {
+    "ext_id": "en-9-s3",
+    "topic": "en-9",
+    "title": "Phrasal verbs: get, take, put",
+    "position": 3,
+    "body_md": "| Глагол | Значение |\n|---|---|\n| get on (with) | ладить |\n| get over | оправиться |\n| get rid of | избавиться |\n| take up | начать заниматься |\n| take over | взять под контроль |\n| take off | взлетать, снимать |\n| put off | отложить |\n| put up with | терпеть |\n| put on | надеть |"
+  },
+  {
+    "ext_id": "en-9-s4",
+    "topic": "en-9",
+    "title": "Phrasal verbs: look, come, give, turn",
+    "position": 4,
+    "body_md": "| Глагол | Значение |\n|---|---|\n| look up | найти (в словаре) |\n| look forward to | ждать с нетерпением |\n| look into | расследовать |\n| come across | случайно найти |\n| come up with | придумать |\n| come down with | заболеть |\n| give up | бросить |\n| give back | вернуть |\n| turn down | отклонить, убавить |\n| turn up | появиться, прибавить |"
+  },
+  {
+    "ext_id": "en-9-s5",
+    "topic": "en-9",
+    "title": "Шпаргалка",
+    "position": 5,
+    "body_md": "- Сущ.: -tion, -ment, -ness, -ity. Прил.: -ful, -less, -ous, -able, -ive. Нареч.: -ly.\n- Отрицание: un-, in-, im- (перед p, m), il- (перед l), ir- (перед r), dis-.\n- Значение phrasal verb часто не выводится из частей — учите целиком с примером."
+  },
+  {
+    "ext_id": "en-10-s1",
+    "topic": "en-10",
+    "title": "Противопоставление и уступка",
+    "position": 1,
+    "body_md": "| Связка | Что после | Пример |\n|---|---|---|\n| but | предложение (в середине) | It was cold, but we went out. |\n| however | новое предложение, запятая | It was cold. However, we went out. |\n| although / even though | подлежащее + глагол | Although it was cold, we went out. |\n| despite / in spite of | существительное или V-ing | Despite the cold, we went out. In spite of being tired, … |\n| whereas / while | сравнение двух фактов | I like tea, whereas my sister prefers coffee. |"
+  },
+  {
+    "ext_id": "en-10-s2",
+    "topic": "en-10",
+    "title": "Причина, следствие, цель",
+    "position": 2,
+    "body_md": "| Смысл | Связки |\n|---|---|\n| причина | because + предложение; because of / due to + сущ.; since, as |\n| следствие | so; therefore, as a result, consequently (в начале предложения) |\n| цель | to + V; in order to + V; so that + предложение |\n\n> He stayed at home because of the rain. It rained; therefore, the match was cancelled."
+  },
+  {
+    "ext_id": "en-10-s3",
+    "topic": "en-10",
+    "title": "Добавление, пример, порядок",
+    "position": 3,
+    "body_md": "- Добавление: `and`, `also`, `moreover`, `furthermore`, `in addition (to)`, `besides`.\n- Пример: `for example`, `for instance`, `such as` (+ сущ.).\n- Порядок и вывод: `firstly`, `then`, `finally`, `in conclusion`, `to sum up`.\n- Условие: `unless` = if not, `as long as`, `in case` (на случай если)."
+  },
+  {
+    "ext_id": "en-10-s4",
+    "topic": "en-10",
+    "title": "Предлоги движения и устойчивые сочетания",
+    "position": 4,
+    "body_md": "| Предлог | Пример |\n|---|---|\n| into / out of | She ran into the room. He got out of the car. |\n| across / through | We walked across the bridge. The train went through the tunnel. |\n| along / past | along the river, walked past the bank |\n| up / down | climb up the hill, go down the stairs |\n| by / on / in | by bus, by car; on foot; in my car (конкретная машина) |\n\n- arrive **in** a city / **at** a place; get **on** a bus / **into** a car; **on** time (вовремя) / **in** time (заранее, успеть)."
+  },
+  {
+    "ext_id": "en-10-s5",
+    "topic": "en-10",
+    "title": "Шпаргалка",
+    "position": 5,
+    "body_md": "- although + предложение; despite + сущ./V-ing.\n- because + предложение; because of + сущ.\n- however / therefore — в начале предложения с запятой.\n- unless = if not.\n- by bus, on foot, arrive in Almaty / at the airport."
+  },
+  {
+    "ext_id": "en-11-s1",
+    "topic": "en-11",
+    "title": "wish / if only",
+    "position": 1,
+    "body_md": "| Сожаление о… | Форма | Пример |\n|---|---|---|\n| настоящем | wish + Past Simple (be → were) | I wish I knew the answer. I wish I were taller. |\n| прошлом | wish + Past Perfect | I wish I had studied harder. |\n| чужом поведении / раздражение | wish + would + V | I wish you would stop talking. |\n\n`If only` — то же самое, но эмоциональнее: `If only I had more time!`"
+  },
+  {
+    "ext_id": "en-11-s2",
+    "topic": "en-11",
+    "title": "used to, be used to, would",
+    "position": 2,
+    "body_md": "| Конструкция | Значение | Пример |\n|---|---|---|\n| used to + V | прошлая привычка или состояние | I used to live in Shymkent. |\n| would + V | повторяющееся действие в прошлом (не состояние) | Every summer we would visit my grandparents. |\n| be used to + V-ing / сущ. | привык (состояние) | I'm used to getting up early. |\n| get used to + V-ing | привыкать (процесс) | You'll soon get used to the cold. |"
+  },
+  {
+    "ext_id": "en-11-s3",
+    "topic": "en-11",
+    "title": "have something done, question tags",
+    "position": 3,
+    "body_md": "**have/get + объект + V3** — кто-то делает для нас: `I had my hair cut`, `We're having the flat painted`.\n\n| Предложение | Хвостик |\n|---|---|\n| You are a student, | aren't you? |\n| She doesn't smoke, | does she? |\n| They have finished, | haven't they? |\n| He can swim, | can't he? |\n| I'm right, | aren't I? |\n| Let's go, | shall we? |\n\nУтверждение → отрицательный хвостик, отрицание → положительный. Вспомогательный глагол берём из предложения."
+  },
+  {
+    "ext_id": "en-11-s4",
+    "topic": "en-11",
+    "title": "so / such, too / enough",
+    "position": 4,
+    "body_md": "| Конструкция | Пример |\n|---|---|\n| so + прил./нареч. | The film was so boring that I left. |\n| such (a/an) + прил. + сущ. | It was such a boring film that I left. |\n| too + прил. (+ to V) | The box is too heavy to lift. |\n| прил. + enough (+ to V) | He isn't old enough to drive. |\n| enough + сущ. | We don't have enough time. |"
+  },
+  {
+    "ext_id": "en-11-s5",
+    "topic": "en-11",
+    "title": "Шпаргалка",
+    "position": 5,
+    "body_md": "- wish + Past (сейчас), wish + Past Perfect (прошлое), wish + would (раздражение).\n- used to + V (было раньше) ≠ be used to + V-ing (привык).\n- have + объект + V3 — сделали для меня.\n- Хвостик: противоположный знак, тот же вспомогательный; I'm → aren't I.\n- so + прил., such a + прил. + сущ.; too + прил.; прил. + enough; enough + сущ."
+  },
+  {
+    "ext_id": "en-12-s1",
+    "topic": "en-12",
+    "title": "Учёба",
+    "position": 1,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| deadline | крайний срок | The deadline for the essay is next Monday, so don't be late. |\n| assignment | задание | Our teacher gave us a difficult assignment on statistics. |\n| degree | учёная степень, диплом | She has a degree in computer science from Narxoz University. |\n| semester | семестр | The autumn semester starts on the first of September. |\n| scholarship | стипендия, грант на обучение | He won a scholarship that pays for his studies abroad. |\n| lecture | лекция | The professor gave a long lecture about databases. |\n| attend | посещать | Students must attend at least 80% of classes. |\n| revise | повторять (материал) | I need to revise all the topics before the exam. |\n| submit | сдавать, подавать | Please submit your application online before Friday. |\n| graduate | окончить вуз | My sister will graduate from university next June. |\n| enrol | зачислиться, записаться | You can enrol on the course until the end of August. |\n| cheat | списывать, жульничать | Anyone who tries to cheat in the exam will be asked to leave. |\n| mark | оценка, балл | She got the highest mark in the class for her project. |\n| timetable | расписание | According to the timetable, we have maths on Tuesdays. |\n| knowledge | знания | This test checks your knowledge of English grammar. |\n| skill | навык | Teamwork is an important skill for any engineer. |\n| fail | провалить | If you fail the exam, you can take it again in August. |\n| explain | объяснять | Could you explain this rule again, please? I didn't understand it. |\n| research | исследование | She is doing research on artificial intelligence in medicine. |\n| fluent | свободный (о языке) | After two years in London, he became fluent in English. |"
+  },
+  {
+    "ext_id": "en-12-s2",
+    "topic": "en-12",
+    "title": "Работа",
+    "position": 2,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| salary | зарплата (ежемесячная) | Her salary is paid on the tenth of every month. |\n| employer | работодатель | My employer pays for my English course. |\n| employee | сотрудник | Every new employee gets a laptop on the first day. |\n| colleague | коллега | A colleague of mine helped me with the report. |\n| interview | собеседование | I have a job interview at ten o'clock tomorrow. |\n| experience | опыт | Do you have any experience of working with clients? |\n| hire | нанимать | The company plans to hire twenty new developers this year. |\n| resign | уволиться по собственному желанию | He decided to resign because he wanted to start his own business. |\n| promote | повысить в должности | If you work hard, they will promote you to team leader. |\n| apply | подавать заявку | You can apply for the job on the company website. |\n| earn | зарабатывать | How much does a programmer earn in Almaty? |\n| retire | выйти на пенсию | My grandfather plans to retire at the age of sixty-three. |\n| schedule | график, расписание работы | My work schedule is very busy this week. |\n| task | задача | My first task every morning is to answer emails. |\n| manager | руководитель | Ask your manager if you can take a day off. |\n| unemployed | безработный | After the factory closed, many people were unemployed. |\n| responsible | ответственный | She is responsible for the company's social media accounts. |\n| part-time | с неполной занятостью | Many students have part-time jobs in cafés. |\n| meeting | совещание | The meeting with the clients lasted three hours. |\n| career | карьера | He started his career as a junior analyst. |"
+  },
+  {
+    "ext_id": "en-12-s3",
+    "topic": "en-12",
+    "title": "Город и путешествия",
+    "position": 3,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| luggage | багаж | You can take one piece of luggage on board for free. |\n| passenger | пассажир | Every passenger must wear a seat belt. |\n| destination | пункт назначения | Turkey is a popular destination for Kazakh tourists. |\n| journey | поездка, путь | The train journey from Almaty to Astana takes about thirteen hours. |\n| sightseeing | осмотр достопримечательностей | We spent the whole day sightseeing in Istanbul. |\n| neighbourhood | район, окрестности | There are a lot of cafés in my neighbourhood. |\n| traffic | дорожное движение, пробки | There is always heavy traffic in the city centre at six p.m. |\n| crossroads | перекрёсток | Turn left at the next crossroads. |\n| book | бронировать | We need to book a hotel room before the holidays. |\n| cancel | отменять | The airline had to cancel the flight because of a storm. |\n| explore | исследовать, осматривать | We rented a car to explore the mountains around Almaty. |\n| delay | задерживать | Heavy snow can delay trains for several hours. |\n| crowded | переполненный | The metro is very crowded in the morning. |\n| abroad | за границей, за границу | She has never travelled abroad. |\n| fare | плата за проезд | The bus fare is two hundred tenge. |\n| suburb | пригород | They live in a quiet suburb outside the city. |\n| souvenir | сувенир | I bought a small souvenir for my mother. |\n| rent | снимать, арендовать | Students often rent a flat together. |\n| view | вид | Our room had a beautiful view of the mountains. |\n| local | местный | Try the local food — it's the best way to know a country. |"
+  },
+  {
+    "ext_id": "en-12-s4",
+    "topic": "en-12",
+    "title": "Здоровье и тело",
+    "position": 4,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| headache | головная боль | I've had a terrible headache since the morning. |\n| injury | травма | The football player missed the match because of a knee injury. |\n| symptom | симптом | A high temperature is a common symptom of flu. |\n| treatment | лечение | The doctor prescribed a treatment for two weeks. |\n| prescription | рецепт (врача) | You can't buy this medicine without a prescription. |\n| diet | рацион, диета | A healthy diet includes vegetables and fruit. |\n| recover | выздоравливать | It took him a month to recover from the operation. |\n| cough | кашлять | Cover your mouth when you cough. |\n| sneeze | чихать | Pollen makes me sneeze every spring. |\n| exercise | заниматься спортом | Doctors recommend that adults exercise at least three times a week. |\n| hurt | болеть, причинять боль | My back starts to hurt if I sit too long. |\n| swallow | глотать | It's hard to swallow when you have a sore throat. |\n| ill | больной | She stayed at home because she felt ill. |\n| fit | в хорошей форме | He runs every morning to stay fit. |\n| tired | уставший | I'm too tired to go out tonight. |\n| painful | болезненный | The injection wasn't painful at all. |\n| appointment | запись (к врачу) | I've made an appointment with the dentist for Thursday. |\n| ambulance | скорая помощь | Call an ambulance — he's not breathing! |\n| pill | таблетка | Take one pill after breakfast. |\n| lifestyle | образ жизни | A healthy lifestyle includes enough sleep and sport. |"
+  },
+  {
+    "ext_id": "en-12-s5",
+    "topic": "en-12",
+    "title": "Технологии и медиа",
+    "position": 5,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| device | устройство | A smartphone is the device we use most often. |\n| download | скачивать | You can download the app for free. |\n| upload | загружать (в сеть) | She likes to upload photos to Instagram. |\n| password | пароль | Never tell anyone your password. |\n| update | обновлять | Don't forget to update your phone's software. |\n| browse | просматривать (сайты) | I like to browse online shops in the evening. |\n| delete | удалять | If you delete this file, you can't get it back. |\n| screen | экран | The screen of my laptop is broken. |\n| headline | заголовок (новости) | The headline on the front page was about the elections. |\n| advertisement | реклама, объявление | I saw an advertisement for a new phone on TV. |\n| subscriber | подписчик | Every new subscriber of the channel gets a free e-book. |\n| reliable | надёжный | Wikipedia is not always a reliable source of information. |\n| wireless | беспроводной | Do you have wireless headphones? |\n| battery | аккумулятор, батарея | My phone battery is almost dead. |\n| charge | заряжать | I need to charge my phone before we go. |\n| attachment | вложение (в письме) | Please open the attachment and read the contract. |\n| search | искать | I often search the internet for cheap tickets. |\n| online | в интернете, онлайн | More and more people shop online. |\n| invention | изобретение | The printing press was a great invention. |\n| software | программное обеспечение | This computer comes with all the necessary software. |"
+  },
+  {
+    "ext_id": "en-12-s6",
+    "topic": "en-12",
+    "title": "Как учить слова",
+    "position": 6,
+    "body_md": "- Учите слово вместе с примером, а не парой «слово — перевод».\n- Повторяйте через день, через три дня и через неделю (интервальное повторение).\n- Пройдите тест темы несколько раз: варианты каждый раз в другом порядке."
+  },
+  {
+    "ext_id": "en-13-s1",
+    "topic": "en-13",
+    "title": "Анализ и исследование",
+    "position": 1,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| analyse | анализировать | Scientists will analyse the data from the survey. |\n| assess | оценивать | The teacher will assess your progress at the end of the term. |\n| estimate | приблизительно оценивать | Experts estimate that the project will cost one billion tenge. |\n| indicate | указывать, свидетельствовать | Dark clouds usually indicate that it is going to rain. |\n| identify | выявлять, определять | Doctors were able to identify the cause of the illness. |\n| evidence | доказательства | There is no evidence that the drug is dangerous. |\n| hypothesis | гипотеза | The experiment was designed to test the hypothesis. |\n| method | метод | This method of teaching has been used for years. |\n| survey | опрос | According to a recent survey, most students work part-time. |\n| sample | выборка, образец | The sample included 500 people of different ages. |\n| data | данные | The data was collected over three years. |\n| conclude | заключать, делать вывод | From these results we can conclude that the theory is correct. |\n| significant | значительный, значимый | The new drug made a significant difference: patients recovered twice as fast. |\n| accurate | точный | The clock is very accurate: it never loses a second. |\n| approach | подход | We need a new approach to this problem. |\n| factor | фактор | Price is an important factor when people choose a phone. |\n| trend | тенденция | There is a growing trend towards online learning. |\n| source | источник | Always check the source of the information. |\n| theory | теория | Einstein's theory of relativity changed physics. |\n| objective | объективный | A judge must be objective and must not take sides. |"
+  },
+  {
+    "ext_id": "en-13-s2",
+    "topic": "en-13",
+    "title": "Изменения и процессы",
+    "position": 2,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| increase | увеличиваться | The number of tourists is expected to increase next year. |\n| decline | снижаться | Sales began to decline after prices went up. |\n| fluctuate | колебаться | The price of oil tends to fluctuate from week to week. |\n| expand | расширяться | The company plans to expand into new markets. |\n| reduce | сокращать | We must reduce the amount of plastic we use. |\n| emerge | появляться, возникать | New problems began to emerge during the project. |\n| transform | преобразовать | The internet will transform the way we work. |\n| maintain | поддерживать, сохранять | It's important to maintain a healthy weight. |\n| achieve | достигать | She worked hard to achieve her goals. |\n| require | требовать | This job will require a lot of patience. |\n| obtain | получать, добывать | You need to obtain a visa before you travel. |\n| establish | основывать, устанавливать | They want to establish a new school in the village. |\n| gradual | постепенный | There has been a gradual improvement in his health. |\n| rapid | быстрый, стремительный | The city has seen rapid growth in recent years. |\n| consistent | последовательный, стабильный | Her marks have been consistent all year: always between 90 and 95. |\n| temporary | временный | This is only a temporary solution. |\n| permanent | постоянный | He is looking for a permanent job, not a summer job. |\n| outcome | результат, исход | Nobody can predict the outcome of the election. |\n| process | процесс | Learning a language is a long process. |\n| impact | влияние, воздействие | Social media has a huge impact on young people. |"
+  },
+  {
+    "ext_id": "en-13-s3",
+    "topic": "en-13",
+    "title": "Мнение и аргумент",
+    "position": 3,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| argue | утверждать, доказывать | Some experts argue that homework is not useful. |\n| claim | заявлять, утверждать | Many companies claim that their products are the best. |\n| support | поддерживать | Most people support the new law. |\n| oppose | выступать против | Local residents oppose the plan to build a factory. |\n| emphasise | подчёркивать | The speaker wanted to emphasise the importance of education. |\n| acknowledge | признавать | He refused to acknowledge his mistake. |\n| criticise | критиковать | Critics often criticise films that are too long. |\n| assume | предполагать, допускать | Don't assume that everyone knows the rules. |\n| benefit | польза, выгода | One benefit of living in the city is good public transport. |\n| drawback | недостаток | The only drawback of this job is the long working hours. |\n| issue | проблема, вопрос | Climate change is a global issue. |\n| aspect | аспект | We discussed every aspect of the plan. |\n| controversial | спорный | The new law is very controversial and many people disagree with it. |\n| relevant | относящийся к делу | Your comment is interesting, but it is not relevant to our topic. |\n| valid | обоснованный, действительный | Your passport is valid for ten more years. |\n| crucial | решающий, крайне важный | The first five minutes of the interview are crucial. |\n| whereas | тогда как | Some people love winter, whereas others hate it. |\n| nevertheless | тем не менее | The task was difficult; nevertheless, we finished it on time. |\n| furthermore | более того | The flat is cheap; furthermore, it is close to the metro. |\n| consequently | следовательно | He missed the bus and consequently was late for work. |"
+  },
+  {
+    "ext_id": "en-13-s4",
+    "topic": "en-13",
+    "title": "Общество и экономика",
+    "position": 4,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| economy | экономика | Tourism is important for the country's economy. |\n| income | доход | Her monthly income is enough to rent a flat. |\n| budget | бюджет | We have a limited budget for the party. |\n| tax | налог | Everyone has to pay tax on their salary. |\n| poverty | бедность | Millions of people still live in poverty. |\n| population | население | The population of Kazakhstan is about twenty million. |\n| policy | политика, курс | The government introduced a new policy on education. |\n| authority | власть, орган власти | The local authority is responsible for the roads. |\n| citizen | гражданин | Every citizen has the right to vote. |\n| community | сообщество | The library is the heart of our community. |\n| resource | ресурс | Water is a precious resource in dry regions. |\n| invest | инвестировать | Many companies invest in renewable energy. |\n| afford | позволить себе | Young families often can't afford to buy a flat. |\n| contribute | вносить вклад | Everyone should contribute to protecting the environment. |\n| involve | вовлекать, включать | The project will involve students from five universities. |\n| affordable | доступный по цене | The city needs more affordable housing. |\n| urban | городской | More than half of the population lives in urban areas. |\n| rural | сельский | Life in rural areas is quieter than in cities. |\n| domestic | внутренний (о стране) | The airline flies only on domestic routes. |\n| sustainable | устойчивый, экологичный | We need sustainable ways of producing energy. |"
+  },
+  {
+    "ext_id": "en-13-s5",
+    "topic": "en-13",
+    "title": "Наука и окружающая среда",
+    "position": 5,
+    "body_md": "| Слово | Перевод | Пример |\n|---|---|---|\n| environment | окружающая среда | Plastic waste is harmful to the environment. |\n| pollution | загрязнение | Air pollution is a serious problem in big cities. |\n| emission | выброс | Cars are a major source of carbon emission. |\n| species | вид (биол.) | The snow leopard is an endangered species. |\n| habitat | среда обитания | Forests are the natural habitat of many animals. |\n| drought | засуха | The drought destroyed most of the crops. |\n| renewable | возобновляемый | Solar and wind power are renewable sources of energy. |\n| harmful | вредный | Smoking is harmful to your health. |\n| protect | защищать | We must protect rare animals from hunters. |\n| recycle | перерабатывать | Please recycle glass bottles — put them in the green container. |\n| consume | потреблять | Old refrigerators consume a lot of electricity. |\n| discover | открывать, обнаруживать | Scientists hope to discover a cure for the disease. |\n| experiment | эксперимент | The students carried out an experiment in the lab. |\n| laboratory | лаборатория | The samples were tested in a laboratory. |\n| scientist | учёный | A scientist must check the results many times. |\n| climate | климат | The climate of Kazakhstan is continental, with hot summers and cold winters. |\n| disaster | катастрофа | The earthquake was a terrible disaster. |\n| waste | отходы | Every family produces a lot of household waste. |\n| predict | предсказывать | It is difficult to predict the weather a month ahead. |\n| conserve | беречь, сохранять | Bears sleep through the winter to conserve energy. |"
+  },
+  {
+    "ext_id": "en-13-s6",
+    "topic": "en-13",
+    "title": "Как учить слова",
+    "position": 6,
+    "body_md": "- Учите слово вместе с примером, а не парой «слово — перевод».\n- Повторяйте через день, через три дня и через неделю (интервальное повторение).\n- Пройдите тест темы несколько раз: варианты каждый раз в другом порядке."
   }
 ]
