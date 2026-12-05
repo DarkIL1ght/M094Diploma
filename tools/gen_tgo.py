@@ -11,8 +11,8 @@ from fractions import Fraction
 from seedgen import H, L, N, P, Q, T, Seed, section
 
 
-def q(sub, prompt, options, passage=""):
-    return {"sub": sub, "prompt": prompt, "options": options, "passage": passage}
+def q(sub, prompt, options, passage="", retired=False):
+    return {"sub": sub, "prompt": prompt, "options": options, "passage": passage, "retired": retired}
 
 
 def num(x):

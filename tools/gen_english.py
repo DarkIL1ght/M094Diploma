@@ -11,8 +11,8 @@ import sys
 from seedgen import H, L, P, Q, T, Seed, section
 
 
-def q(sub, prompt, options, passage="", listen=""):
-    return {"sub": sub, "prompt": prompt, "options": options, "passage": passage, "listen": listen}
+def q(sub, prompt, options, passage="", listen="", retired=False):
+    return {"sub": sub, "prompt": prompt, "options": options, "passage": passage, "listen": listen, "retired": retired}
 
 
 def c(sub, sentence, options):
