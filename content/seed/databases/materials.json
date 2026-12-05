@@ -1,6 +1,22 @@
 [
   {
-    "ext_id": "db-mat-orders",
-    "body_md": "Таблица `orders`:\n\n| id | customer | amount |\n|---|---|---|\n| 1 | Алия | 500 |\n| 2 | Бауыржан | 1200 |\n| 3 | Алия | 700 |\n| 4 | Дана | NULL |\n| 5 | Бауыржан | 300 |"
+    "ext_id": "db-mat-ec51bf8082cf",
+    "body_md": "**Учебная база «Университет»**\n\n`groups` (id integer primary key, name text, faculty text)\n\n| id | name | faculty |\n|---|---|---|\n| 1 | ИС-21 | ИТ |\n| 2 | ИС-22 | ИТ |\n| 3 | ЭК-21 | Экономика |\n| 4 | ЮР-21 | Право |\n\n`students` (id integer primary key, name text, group_id integer references groups(id), city text, year integer, scholarship integer)\n\n| id | name | group_id | city | year | scholarship |\n|---|---|---|---|---|---|\n| 1 | Айгерим | 1 | Алматы | 2003 | 50000 |\n| 2 | Бекзат | 1 | Астана | 2002 | NULL |\n| 3 | Дана | 2 | Алматы | 2004 | 40000 |\n| 4 | Ерлан | 2 | NULL | 2003 | NULL |\n| 5 | Жанна | 3 | Шымкент | 2002 | 50000 |\n| 6 | Ислам | 3 | Алматы | 2005 | 30000 |\n| 7 | Камила | 1 | Астана | 2004 | 40000 |\n| 8 | Марат | NULL | Караганда | 2003 | NULL |\n| 9 | Нурлан | 2 | Астана | 2002 | 30000 |\n| 10 | Сауле | 3 | NULL | 2004 | 50000 |\n\n`courses` (id integer primary key, title text, credits integer)\n\n| id | title | credits |\n|---|---|---|\n| 1 | Алгоритмы | 5 |\n| 2 | Базы данных | 5 |\n| 3 | Английский | 3 |\n| 4 | Философия | 2 |\n\n`grades` (student_id integer references students(id), course_id integer references courses(id), score integer)\n\n| student_id | course_id | score |\n|---|---|---|\n| 1 | 1 | 95 |\n| 1 | 2 | 88 |\n| 1 | 3 | 72 |\n| 2 | 1 | 64 |\n| 2 | 2 | 70 |\n| 3 | 1 | 81 |\n| 3 | 3 | 90 |\n| 4 | 2 | 55 |\n| 5 | 1 | 77 |\n| 5 | 2 | 92 |\n| 5 | 3 | 85 |\n| 6 | 3 | 60 |\n| 7 | 1 | 88 |\n| 7 | 2 | 79 |\n| 9 | 2 | 66 |\n| 9 | 3 | 74 |\n| 10 | 1 | 91 |"
+  },
+  {
+    "ext_id": "db-mat-7bae54738b8e",
+    "body_md": "**Учебная база «Магазин»**\n\n`customers` (id integer primary key, name text, city text)\n\n| id | name | city |\n|---|---|---|\n| 1 | ТОО Арман | Алматы |\n| 2 | ИП Болат | Астана |\n| 3 | ТОО Восток | Алматы |\n| 4 | ИП Гулим | Шымкент |\n| 5 | ТОО Дала | Астана |\n| 6 | ИП Ерке | Алматы |\n\n`orders` (id integer primary key, customer_id integer references customers(id), amount integer, status text, created text)\n\n| id | customer_id | amount | status | created |\n|---|---|---|---|---|\n| 1 | 1 | 12000 | paid | 2026-09-01 |\n| 2 | 1 | 8000 | paid | 2026-09-15 |\n| 3 | 2 | 15000 | new | 2026-09-20 |\n| 4 | 3 | NULL | cancelled | 2026-10-01 |\n| 5 | 3 | 22000 | paid | 2026-10-03 |\n| 6 | 4 | 5000 | paid | 2026-10-10 |\n| 7 | 4 | 9000 | new | 2026-10-12 |\n| 8 | 5 | 30000 | paid | 2026-11-02 |\n| 9 | 5 | 12000 | cancelled | 2026-11-05 |\n| 10 | 2 | 7000 | paid | 2026-11-20 |\n\n`products` (id integer primary key, title text, category text, price integer)\n\n| id | title | category | price |\n|---|---|---|---|\n| 1 | Ноутбук | Техника | 450000 |\n| 2 | Мышь | Техника | 9000 |\n| 3 | Стул | Мебель | 35000 |\n| 4 | Стол | Мебель | 80000 |\n| 5 | Лампа | Свет | 12000 |\n| 6 | Монитор | Техника | 120000 |"
+  },
+  {
+    "ext_id": "db-mat-3a29a9f46c9b",
+    "body_md": "**Учебная база «Банк»**\n\n`accounts` (id integer primary key, owner text, balance integer)\n\n| id | owner | balance |\n|---|---|---|\n| 1 | Алия | 1000 |\n| 2 | Бауыржан | 500 |\n| 3 | Гани | 0 |"
+  },
+  {
+    "ext_id": "db-mat-d99574693b24",
+    "body_md": "**Отделы и сотрудники (ON DELETE CASCADE)**\n\n`dept` (id integer primary key, name text)\n\n| id | name |\n|---|---|\n| 1 | Продажи |\n| 2 | Склад |\n| 3 | Бухгалтерия |\n\n`emp` (id integer primary key, name text, dept_id integer references dept(id) on delete cascade)\n\n| id | name | dept_id |\n|---|---|---|\n| 1 | Асель | 1 |\n| 2 | Бахыт | 1 |\n| 3 | Виктор | 2 |\n| 4 | Гаухар | 2 |\n| 5 | Дамир | 2 |\n| 6 | Есен | NULL |"
+  },
+  {
+    "ext_id": "db-mat-3499ade32f90",
+    "body_md": "**Отделы и сотрудники (ON DELETE SET NULL)**\n\n`dept` (id integer primary key, name text)\n\n| id | name |\n|---|---|\n| 1 | Продажи |\n| 2 | Склад |\n| 3 | Бухгалтерия |\n\n`emp` (id integer primary key, name text, dept_id integer references dept(id) on delete set null)\n\n| id | name | dept_id |\n|---|---|---|\n| 1 | Асель | 1 |\n| 2 | Бахыт | 1 |\n| 3 | Виктор | 2 |\n| 4 | Гаухар | 2 |\n| 5 | Дамир | 2 |\n| 6 | Есен | NULL |"
   }
 ]

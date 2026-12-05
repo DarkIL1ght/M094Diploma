@@ -1,3 +1,52 @@
 [
-  {"ext_id": "alg-complexity", "title": "Сложность алгоритмов", "position": 1}
+  {
+    "ext_id": "alg-1",
+    "title": "Язык программирования и операторы",
+    "position": 1
+  },
+  {
+    "ext_id": "alg-2",
+    "title": "Структуры алгоритмов: ветвление и циклы",
+    "position": 2
+  },
+  {
+    "ext_id": "alg-3",
+    "title": "Функции и рекурсия",
+    "position": 3
+  },
+  {
+    "ext_id": "alg-4",
+    "title": "Сортировка",
+    "position": 4
+  },
+  {
+    "ext_id": "alg-5",
+    "title": "Поиск",
+    "position": 5
+  },
+  {
+    "ext_id": "alg-6",
+    "title": "Сложность алгоритмов (O-нотация)",
+    "position": 6
+  },
+  {
+    "ext_id": "alg-7",
+    "title": "Линейные структуры: массив, список, стек, очередь",
+    "position": 7
+  },
+  {
+    "ext_id": "alg-8",
+    "title": "Хэш-таблицы",
+    "position": 8
+  },
+  {
+    "ext_id": "alg-9",
+    "title": "Деревья и кучи",
+    "position": 9
+  },
+  {
+    "ext_id": "alg-10",
+    "title": "Графы",
+    "position": 10
+  }
 ]
