@@ -1,3 +1,82 @@
 [
-  {"ext_id": "db-select", "title": "Запросы SELECT", "position": 1}
+  {
+    "ext_id": "db-1",
+    "title": "Реляционная модель данных",
+    "position": 1
+  },
+  {
+    "ext_id": "db-2",
+    "title": "Целостность данных и ключи",
+    "position": 2
+  },
+  {
+    "ext_id": "db-3",
+    "title": "Архитектура СУБД",
+    "position": 3
+  },
+  {
+    "ext_id": "db-4",
+    "title": "Реляционная алгебра",
+    "position": 4
+  },
+  {
+    "ext_id": "db-5",
+    "title": "ER-модель",
+    "position": 5
+  },
+  {
+    "ext_id": "db-6",
+    "title": "Функциональные зависимости и нормализация",
+    "position": 6
+  },
+  {
+    "ext_id": "db-7",
+    "title": "Связи между таблицами",
+    "position": 7
+  },
+  {
+    "ext_id": "db-8",
+    "title": "Транзакции и ACID",
+    "position": 8
+  },
+  {
+    "ext_id": "db-9",
+    "title": "Индексы",
+    "position": 9
+  },
+  {
+    "ext_id": "db-10",
+    "title": "SQL: выборка данных (SELECT)",
+    "position": 10
+  },
+  {
+    "ext_id": "db-11",
+    "title": "SQL: фильтрация (WHERE)",
+    "position": 11
+  },
+  {
+    "ext_id": "db-12",
+    "title": "SQL: сортировка и группировка",
+    "position": 12
+  },
+  {
+    "ext_id": "db-13",
+    "title": "SQL: агрегатные функции",
+    "position": 13
+  },
+  {
+    "ext_id": "db-14",
+    "title": "SQL: соединения (JOIN)",
+    "position": 14
+  },
+  {
+    "ext_id": "db-15",
+    "title": "SQL: подзапросы",
+    "position": 15
+  },
+  {
+    "ext_id": "db-16",
+    "title": "SQL: DDL и DML",
+    "position": 16
+  }
 ]
