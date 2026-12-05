@@ -1,3 +1,67 @@
 [
-  {"ext_id": "en-tenses", "title": "Present Perfect and Past Simple", "position": 1}
+  {
+    "ext_id": "en-1",
+    "title": "Грамматика и лексика",
+    "position": 1
+  },
+  {
+    "ext_id": "en-2",
+    "title": "Чтение (Reading)",
+    "position": 2
+  },
+  {
+    "ext_id": "en-3",
+    "title": "Аудирование (Listening)",
+    "position": 3
+  },
+  {
+    "ext_id": "en-4",
+    "title": "Лексика (Vocabulary)",
+    "position": 4
+  },
+  {
+    "ext_id": "en-5",
+    "title": "Грамматика 2",
+    "position": 5
+  },
+  {
+    "ext_id": "en-6",
+    "title": "Времена: система и практика",
+    "position": 6
+  },
+  {
+    "ext_id": "en-7",
+    "title": "Чтение 2: длинные тексты",
+    "position": 7
+  },
+  {
+    "ext_id": "en-8",
+    "title": "Аудирование 2",
+    "position": 8
+  },
+  {
+    "ext_id": "en-9",
+    "title": "Словообразование и phrasal verbs",
+    "position": 9
+  },
+  {
+    "ext_id": "en-10",
+    "title": "Связки, союзы, предлоги",
+    "position": 10
+  },
+  {
+    "ext_id": "en-11",
+    "title": "Сложные конструкции",
+    "position": 11
+  },
+  {
+    "ext_id": "en-12",
+    "title": "Словарь B1: частые слова",
+    "position": 12
+  },
+  {
+    "ext_id": "en-13",
+    "title": "Словарь B2: академическая лексика",
+    "position": 13
+  }
 ]
