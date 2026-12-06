@@ -38,6 +38,10 @@ func NewEmptyPool(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
+		// в CI (GitHub Actions задаёт CI=true) пропуск означал бы, что тесты с базой молча не проверяются
+		if os.Getenv("CI") == "true" {
+			t.Fatal("в CI тесты с базой не пропускаются: задайте TEST_DATABASE_URL")
+		}
 		t.Skip("TEST_DATABASE_URL не задан")
 	}
 	ctx := context.Background()

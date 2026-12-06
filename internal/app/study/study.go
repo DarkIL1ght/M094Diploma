@@ -177,19 +177,17 @@ func (s *Service) Subjects(ctx context.Context, sessionID string) ([]Subject, er
 	if err != nil {
 		return nil, err
 	}
+	total, done := map[string]int{}, map[string]int{}
+	for _, r := range rows {
+		total[r.Subject]++
+		if status(r) == Done {
+			done[r.Subject]++
+		}
+	}
 	out := make([]Subject, 0, len(content.Subjects))
 	for _, id := range content.Subjects {
-		sub := Subject{ID: id, Title: subjectTitles[id], Accuracy: answers[id].Accuracy()}
-		for _, r := range rows {
-			if r.Subject != id {
-				continue
-			}
-			sub.TopicsTotal++
-			if status(r) == Done {
-				sub.TopicsDone++
-			}
-		}
-		out = append(out, sub)
+		out = append(out, Subject{ID: id, Title: subjectTitles[id], Accuracy: answers[id].Accuracy(),
+			TopicsTotal: total[id], TopicsDone: done[id]})
 	}
 	return out, nil
 }
@@ -277,6 +275,10 @@ func (s *Service) Search(ctx context.Context, query string, limit int) ([]Search
 
 // index возвращает поисковый индекс, при необходимости перестраивая его. Если база недоступна,
 // а индекс уже есть, поиск работает по нему: контент меняется редко.
+//
+// Время проверки сдвигается и при ошибке: иначе, пока база лежит, каждый поиск шёл бы в неё и ждал таймаута под mu,
+// и все поиски вставали бы в очередь. Следующая попытка — не раньше чем через refreshAt. Пока индекса нет вовсе,
+// искать не по чему, поэтому база спрашивается при каждом поиске.
 func (s *Service) index(ctx context.Context) (*index, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -285,21 +287,14 @@ func (s *Service) index(ctx context.Context) (*index, error) {
 		return s.idx, nil
 	}
 	ver, err := s.store.ContentVersion(ctx)
-	if err != nil {
-		if s.idx != nil {
-			return s.idx, nil
+	if err == nil && (s.idx == nil || ver != s.idxVer) {
+		var docs []Doc
+		if docs, err = s.store.SearchDocs(ctx); err == nil {
+			s.idx, s.idxVer = newIndex(docs), ver
 		}
-		return nil, err
 	}
-	if s.idx == nil || ver != s.idxVer {
-		docs, err := s.store.SearchDocs(ctx)
-		if err != nil {
-			if s.idx != nil {
-				return s.idx, nil
-			}
-			return nil, err
-		}
-		s.idx, s.idxVer = newIndex(docs), ver
+	if s.idx == nil {
+		return nil, err
 	}
 	s.idxCheck = now
 	return s.idx, nil

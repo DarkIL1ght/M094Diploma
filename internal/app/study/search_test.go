@@ -207,15 +207,35 @@ func TestSearchIndexRefresh(t *testing.T) {
 		t.Fatalf("построений %d, проверок %d", st.builds, st.verCalls)
 	}
 
-	// база недоступна — ищем по тому, что есть
+	// база недоступна — ищем по тому, что есть, и не ходим в базу при каждом поиске
 	st.verErr = errors.New("нет базы")
 	now = now.Add(refreshEvery)
 	if got := search("очереди"); len(got) != 1 {
 		t.Fatalf("старый индекс при ошибке: %v", got)
 	}
+	calls := st.verCalls
+	for range 3 {
+		search("очереди")
+	}
+	if st.verCalls != calls {
+		t.Fatalf("пока база лежит, следующая проверка — не раньше чем через минуту: проверок %d, было %d", st.verCalls, calls)
+	}
 	st.verErr, st.docsErr, st.version = nil, errors.New("нет базы"), "v3"
+	now = now.Add(refreshEvery)
 	if got := search("очереди"); len(got) != 1 {
 		t.Fatalf("старый индекс при ошибке чтения: %v", got)
+	}
+	builds := st.builds
+	search("очереди")
+	if st.builds != builds {
+		t.Fatal("после ошибки чтения следующая попытка — тоже не раньше чем через минуту")
+	}
+	// база вернулась — индекс перестраивается
+	st.docsErr = nil
+	now = now.Add(refreshEvery)
+	search("очереди")
+	if st.builds != builds+1 {
+		t.Fatalf("после восстановления базы индекс перестраивается: построений %d", st.builds)
 	}
 }
 
@@ -224,8 +244,14 @@ func TestSearchFailsWithoutIndex(t *testing.T) {
 		{verErr: errors.New("нет базы")},
 		{docsErr: errors.New("нет базы")},
 	} {
-		if _, err := New(st, nil).Search(context.Background(), "граф", 5); err == nil {
+		svc := New(st, nil)
+		if _, err := svc.Search(context.Background(), "граф", 5); err == nil {
 			t.Fatal("без индекса ошибка хранилища должна вернуться")
+		}
+		// индекса нет — искать не по чему, поэтому следующий поиск снова спрашивает базу
+		st.verErr, st.docsErr, st.docs = nil, nil, docs
+		if r, err := svc.Search(context.Background(), "очереди", 5); err != nil || len(r) != 1 {
+			t.Fatalf("база вернулась — индекс строится сразу: %v, %v", r, err)
 		}
 	}
 }
