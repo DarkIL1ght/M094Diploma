@@ -30,7 +30,7 @@ const (
 	minTokenLen   = 2   // короче — не слово для поиска
 	minPrefixLen  = 3   // с какой длины слово запроса ищется как начало слова
 	minStemLen    = 4   // общее начало слов с разными окончаниями — не короче
-	stemSlack     = 2   // сколько букв на конце слова запроса может не совпасть
+	stemSlack     = 3   // сколько букв окончания у каждого из двух слов может не совпасть («-ого» против «-ый»)
 	snippetRunes  = 160 // длина фрагмента текста в результате
 	snippetBefore = 40  // сколько знаков показывать до найденного слова
 
@@ -186,7 +186,7 @@ func match(q, t []rune) float64 {
 		return weightExact
 	case common == len(q) && len(q) >= minPrefixLen:
 		return weightPrefix
-	case common >= max(minStemLen, len(q)-stemSlack):
+	case common >= minStemLen && len(q)-common <= stemSlack && len(t)-common <= stemSlack:
 		return weightStem
 	}
 	return 0

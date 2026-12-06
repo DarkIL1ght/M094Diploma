@@ -18,6 +18,8 @@ var docs = []Doc{
 		BodyMD: "Вершины графа обходятся по слоям с помощью очереди. Деревья — частный случай графов."},
 	{SectionID: "s-select", Title: "SELECT", TopicID: "t-sql", TopicTitle: "Запросы SQL", Subject: "databases",
 		BodyMD: "Оператор SELECT выбирает строки из таблицы. Ключевое слово WHERE задаёт условие; sum_hash — пример имени."},
+	{SectionID: "s-binary", Title: "Бинарный поиск", TopicID: "t-search", TopicTitle: "Поиск", Subject: "algorithms",
+		BodyMD: "Делит отсортированный диапазон пополам."},
 }
 
 func ids(rs []SearchResult) []string {
@@ -44,6 +46,9 @@ func TestSearchMatchesWordForms(t *testing.T) {
 		"   ":            {},
 		"о":              {}, // слишком короткое слово
 		"массив опорный": {"s-quick", "s-bubble"},
+		// запрос длиннее слова раздела: «-ого» против «-ый», у обоих слов не совпадает окончание
+		"бинарного поиска": {"s-binary"},
+		"бинарного":        {"s-binary"},
 	}
 	for q, want := range cases {
 		got := ids(idx.search(q, 10))
