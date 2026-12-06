@@ -9,11 +9,13 @@ import (
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/middleware"
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/respond"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/session"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 )
 
 // Deps — зависимости HTTP-слоя. Пустое поле отключает соответствующие маршруты.
 type Deps struct {
 	Sessions   *session.Service // анонимные сессии (B-03)
+	Study      *study.Service   // «Учёба» (B-05); работает только вместе с сессиями
 	TrustProxy bool             // доверять X-Forwarded-* от обратного прокси
 }
 
@@ -23,7 +25,11 @@ func NewRouter(log *slog.Logger, d Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", Methods{http.MethodGet: http.HandlerFunc(healthz)})
 	if d.Sessions != nil {
-		NewSessions(d.Sessions, log, d.TrustProxy).Routes(mux)
+		sessions := NewSessions(d.Sessions, log, d.TrustProxy)
+		sessions.Routes(mux)
+		if d.Study != nil {
+			NewStudy(d.Study, log).Routes(mux, sessions.Require)
+		}
 	}
 	mux.HandleFunc("/", notFound) // всё, что не нашлось: JSON по контракту вместо текста
 
