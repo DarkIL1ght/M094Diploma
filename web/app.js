@@ -1,3 +1,4 @@
+import { profileView } from './profile.js';
 import { createLayout } from './layout.js';
 import { startRouter } from './router.js';
 import { createView } from './views.js';
@@ -11,6 +12,11 @@ let currentPage;
 startRouter(({ route, params }, { focus = true } = {}) => {
   currentPage?.abort();
   resetSearch();
+  if (route.path === '/me' || route.path === '/me/achievements') {
+    currentPage = new AbortController();
+    document.title = `${route.title} · ExamPrep`;
+    return showPage(route, profileView(route, currentPage.signal), focus);
+  }
   currentPage = new AbortController();
   document.title = `${route.title} · ExamPrep`;
   const view = route.path?.startsWith('/learn')
