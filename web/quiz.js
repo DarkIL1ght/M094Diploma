@@ -17,10 +17,12 @@ export function startTest(label, options, signal) {
   const status = node('p');
   status.setAttribute('role', 'status');
   start.onclick = async () => {
+    const json = typeof options === 'function' ? options() : options;
+    if (!json) return;
     start.disabled = true;
     status.textContent = 'Загрузка…';
     try {
-      const attempt = await api.request('/api/tests', { method: 'POST', json: options, signal });
+      const attempt = await api.request('/api/tests', { method: 'POST', json, signal });
       if (!signal.aborted) location.assign('/test/' + encodeURIComponent(attempt.id));
     } catch (error) {
       if (signal.aborted) return;
