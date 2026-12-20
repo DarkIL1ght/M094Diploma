@@ -1,0 +1,77 @@
+import { test, expect } from '@playwright/test';
+
+test('урок, сохранение прогресса и фокус', async ({ page }) => {
+  await page.goto('/learn');
+  await page.locator('main a[href="/learn/algorithms"]').click();
+  await page.locator('.topic summary').first().click();
+  await page.locator('.topic a').first().click();
+  await expect(page.locator('article')).toBeVisible();
+  const mark = page.locator('.lesson-tools button').first();
+  await mark.click();
+  await expect(mark).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(mark).toHaveAttribute('aria-pressed', 'true');
+  await mark.click();
+  await expect(mark).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Режим фокуса' }).click();
+  const initial = page.url();
+  await page.keyboard.press('ArrowRight');
+  await expect(page).not.toHaveURL(initial);
+  await expect(page.locator('.is-focused article')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mark).toBeVisible();
+});
+
+test('поиск с клавиатуры и переход к разделу', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Поиск/ }).focus();
+  await page.keyboard.press('Control+k');
+  const input = page.getByRole('searchbox');
+  await input.fill('сортировка');
+  const result = page.locator('.search-results a').first();
+  await expect(result).toBeVisible();
+  const href = await result.getAttribute('href');
+  await input.press('ArrowDown');
+  await expect(result).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(href);
+  await expect(page.locator('article')).toBeVisible();
+});
+
+test('мобильное оглавление, нижняя навигация и возврат фокуса', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/learn/algorithms/alg-1/alg-1-s1');
+  await page.getByRole('button', { name: 'Оглавление' }).click();
+  await page.getByRole('dialog').getByRole('link').last().click();
+  await expect(page.locator('article')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('navigation', { name: 'Нижние вкладки' }).getByText('Главная').click();
+  await page.getByRole('button', { name: /Меню/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.menu-open')).toBeFocused();
+});
+
+test('в экзаменационном режиме поиск и основное меню недоступны', async ({ page }) => {
+  await page.goto('/kt/example');
+  await expect(page.locator('.exam-layout')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('.search-dialog')).toBeHidden();
+  await expect(page.locator('.site-header')).toBeHidden();
+});
+
+test('разметка урока не исполняет HTML, вкладки меняют язык', async ({ page }) => {
+  const fence = '```';
+  await page.route('**/api/sections/alg-1-s1', async route => {
+    const response = await route.fetch();
+    if (response.status() !== 200) return route.fulfill({ response });
+    const json = await response.json();
+    json.body_md = ['<img src=x onerror="alert(1)">', fence + 'python group=a', 'print(1)', fence,
+      fence + 'cpp group=a', 'cout << 1;', fence].join('\n');
+    await route.fulfill({ response, json });
+  });
+  await page.goto('/learn/algorithms/alg-1/alg-1-s1');
+  await expect(page.locator('article')).toContainText('<img');
+  await expect(page.locator('article img')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'C++' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('cout << 1');
+});

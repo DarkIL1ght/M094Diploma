@@ -107,6 +107,30 @@ jobs:
         if: steps.has.outputs.js == 'yes'
         run: node --test 'web/**/*.test.mjs'
 
+  study-e2e:
+    name: Учёба (Playwright)
+    runs-on: ubuntu-latest
+    needs: [js, go]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Подготовить браузер
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Запустить API с учебными данными
+        run: |
+          docker compose up -d --wait db
+          docker compose run --rm --build app migrate up
+          docker compose run --rm app seed
+          docker compose up -d --wait app
+      - name: Проверить уроки и поиск
+        run: npm --prefix e2e test
+
   docker:
     name: Docker (сборка и /healthz)
     runs-on: ubuntu-latest
