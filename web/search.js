@@ -74,6 +74,7 @@ export function setupSearch(header) {
 
   function open() {
     if (header.closest('[hidden]') || document.querySelector('dialog[open]')) return;
+    input.value = '';
     dialog.showModal();
     input.focus();
     input.oninput();
@@ -84,7 +85,6 @@ export function setupSearch(header) {
   dialog.onclose = () => {
     if (dialog.open) return;
     cancel();
-    input.value = '';
   };
   document.addEventListener('keydown', event => {
     if (!(event.ctrlKey || event.metaKey) || event.code !== 'KeyK' || header.closest('[hidden]')) return;
@@ -92,6 +92,11 @@ export function setupSearch(header) {
     open();
   });
   dialog.onkeydown = event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
     const links = Array.from(results.children);
     if (!links.length || event.altKey || event.metaKey || event.ctrlKey) return;
     if (event.key === 'Enter' && event.target === input) {
