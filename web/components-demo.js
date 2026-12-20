@@ -1,6 +1,8 @@
+import { createCalculator } from './calculator.js';
 import { createBadge, createButton, createInput, createModal, createSkeleton, createTabs, createToastRegion } from './components.js';
 
 const target = (name) => document.querySelector(`#demo-${name}`);
+target('modals').append(createCalculator({ calculator_allowed: true }));
 
 for (const [variant, label] of [
   ['primary', 'Основная'], ['secondary', 'Вторичная'], ['ghost', 'Без фона'], ['danger', 'Опасное действие'],
