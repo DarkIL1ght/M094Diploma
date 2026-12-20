@@ -220,12 +220,15 @@ h1 {
 }
 
 .mobile-nav a {
+  flex-direction: column;
+  gap: var(--space-2);
   justify-content: center;
   min-width: 0;
   text-align: center;
   overflow-wrap: anywhere;
   font-size: clamp(0.65rem, 3.3vw, 0.85rem);
 }
+.mobile-nav a span { width: 22px; height: 22px; background: currentColor; }
 .exam-layout #main { min-height: 100dvh; }
 
 @media (max-width: 767px) {
