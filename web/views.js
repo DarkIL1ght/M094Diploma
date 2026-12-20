@@ -53,9 +53,23 @@ function appearanceSettings() {
     </label>
     <label>Акцент
       <select name="accent" data-appearance></select>
+    </label>
+    <label>Фон на этом устройстве
+      <select name="background" data-appearance>
+        <option value="plain">Без узора</option>
+        <option value="dots">Точки</option>
+        <option value="ruled">Линейка</option>
+        <option value="brackets">Скобки</option>
+      </select>
     </label>`;
 
-  settings.querySelector('select[name="accent"]').append(document.getElementById('accent-options').content.cloneNode(true));
+  const accents = document.getElementById('accent-options')?.content;
+  const select = settings.querySelector('select[name="accent"]');
+  if (accents?.querySelector('option') && document.documentElement.dataset.accent) {
+    select.append(accents.cloneNode(true));
+  } else {
+    select.closest('label').remove();
+  }
 
   for (const control of settings.querySelectorAll('select')) {
     const value = document.documentElement.dataset[control.name];
