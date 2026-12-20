@@ -1,3 +1,4 @@
+import { chatPage } from './chat-page.js';
 import { pageLink } from './layout.js';
 import { notFound } from './routes.js';
 
@@ -73,6 +74,7 @@ export function createView(route, params) {
   const description = document.createElement('p');
   description.className = 'page-description';
 
+  if (route.section === 'ai') return chatPage(route);
   heading.textContent = route.title;
   description.textContent = 'Этот раздел появится позже.';
   content.append(heading, description);

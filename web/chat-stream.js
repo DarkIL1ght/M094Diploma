@@ -1,4 +1,4 @@
-import { ApiError } from './api.js';
+import { ApiError, createApi } from './api.js';
 import { createButton, createInput } from './components.js';
 
 function parseEvent(block) {
@@ -56,7 +56,7 @@ export async function streamMessage({ chatId, text, context, explain, signal, on
   }
 }
 
-export function createChatForm(chatId, context, signal) {
+export function createChatForm(chatId, context, signal, conversation) {
   const form = document.createElement('form');
   const { field, input } = createInput({ label: 'Вопрос ИИ-наставнику' });
   input.maxLength = 4000;
@@ -65,7 +65,6 @@ export function createChatForm(chatId, context, signal) {
   const stop = createButton('Стоп', { variant: 'secondary' });
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
-  const answer = document.createElement('div');
   let active;
   stop.hidden = true;
   stop.onclick = () => active?.abort();
@@ -76,20 +75,38 @@ export function createChatForm(chatId, context, signal) {
     active = new AbortController();
     stop.hidden = false;
     send.disabled = input.disabled = true;
-    answer.replaceChildren();
+    const question = document.createElement('p');
+    question.textContent = 'Вы · ' + text;
+    const answer = document.createElement('p');
+    conversation.append(question, answer);
     status.textContent = 'Ожидаем ответ…';
+    const requestSignal = globalThis.AbortSignal.any([signal, active.signal]);
     try {
+      if (!chatId) {
+        const chat = await createApi().request('/api/ai/chats', {
+          method: 'POST', json: { context }, signal: requestSignal,
+        });
+        requestSignal.throwIfAborted();
+        chatId = chat.id;
+        history.replaceState(null, '', '/ai/' + encodeURIComponent(chatId));
+      }
       const result = await streamMessage({
-        chatId, text, context, signal: globalThis.AbortSignal.any([signal, active.signal]),
+        chatId, text, context, signal: requestSignal,
         onEvent({ type, data }) {
           if (type === 'delta') answer.append(data.text);
         },
       });
       status.textContent = { stop: 'Ответ получен', truncated: 'Ответ ограничен по длине', blocked: 'Ответ остановлен фильтром' }[result.finish];
+      if (Number.isInteger(result.remaining)) status.textContent += ' · Осталось запросов: ' + result.remaining;
       send.textContent = 'Отправить';
       input.value = '';
     } catch (error) {
-      status.textContent = active.signal.aborted ? 'Остановлено' : error.message;
+      if (signal.aborted) return;
+      if (!answer.textContent) question.remove();
+      if (active.signal.aborted) status.textContent = 'Остановлено';
+      else if (error.status === 429) status.textContent = 'Лимит исчерпан.' +
+        (error.retryAfter > 0 ? ' Повторите через ' + error.retryAfter + ' с.' : '');
+      else status.textContent = error.kind === 'stream' ? error.message : 'Ответ недоступен или прерван. Попробуйте ещё раз.';
       send.textContent = 'Повторить';
     } finally {
       stop.hidden = true;
@@ -97,6 +114,6 @@ export function createChatForm(chatId, context, signal) {
       active = null;
     }
   };
-  form.append(answer, status, field, send, stop);
+  form.append(status, field, send, stop);
   return form;
 }

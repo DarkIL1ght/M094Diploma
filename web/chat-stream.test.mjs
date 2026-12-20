@@ -32,6 +32,21 @@ test('сохраняет частичный ответ при обрыве', asy
   assert.equal(received[0].data.text, 'А');
 });
 
+test('остановка во время ответа отменяет чтение и не пропускает следующий фрагмент', async t => {
+  const stop = new AbortController();
+  const chunks = [];
+  t.mock.method(globalThis, 'fetch', async () => events(
+    'event: delta\ndata: {"text":"один"}\n\nevent: delta\ndata: {"text":"два"}\n\n'));
+  await assert.rejects(streamMessage({
+    chatId: 'demo', text: 'Вопрос', signal: stop.signal,
+    onEvent(event) {
+      chunks.push(event.data.text);
+      stop.abort();
+    },
+  }), { name: 'AbortError' });
+  assert.deepEqual(chunks, ['один']);
+});
+
 test('обрабатывает лимит до потока и ошибку внутри потока', async t => {
   const request = t.mock.method(globalThis, 'fetch', async () => Response.json({ code: 'ai_limit' },
     { status: 429, headers: { 'Retry-After': '10' } }));
