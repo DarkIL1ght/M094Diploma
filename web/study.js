@@ -3,6 +3,7 @@ import { createButton, createSkeleton } from './components.js';
 import { pageLink } from './layout.js';
 import { renderLesson } from './lesson-markdown.js';
 import { mobileLesson } from './mobile-lesson.js';
+import { startTest } from './quiz.js';
 
 const api = createApi();
 const statusText = { not_started: 'Не начато', in_progress: 'В процессе', done: 'Изучено', gap: 'Нужно повторить' };
@@ -153,7 +154,7 @@ function lesson(page, section, topic, signal) {
       mark.disabled = false;
     }
   };
-  tools.append(mark, message);
+  tools.append(mark, message, startTest('Проверить себя', { mode: 'topic', topic_id: topic.id }, signal));
   const nav = el('nav', null, 'lesson-nav');
   nav.setAttribute('aria-label', 'Навигация по разделам');
   const previous = section.prev_section_id && pageLink(path(section.prev_section_id), '← Назад');

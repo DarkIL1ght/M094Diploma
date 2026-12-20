@@ -1,3 +1,23 @@
+.question-card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-background);
+  border-radius: var(--radius-md);
+}
+.question-card label {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .25rem .75rem;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  margin-block: .5rem;
+}
+.question-card label:has(:checked) { border-color: var(--control-border); background: var(--hover); }
+.question-card pre { overflow: auto; }
+.question-card article { min-width: 0; }
+
 .study-page {
   width: min(100% - 2rem, 68rem);
   margin: clamp(1rem, 4vw, 3rem) auto;
