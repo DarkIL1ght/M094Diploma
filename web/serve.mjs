@@ -1,5 +1,5 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, request as forward } from 'node:http';
 import { resolve, relative, isAbsolute, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchRoute } from './router.js';
@@ -7,6 +7,7 @@ import { notFound } from './routes.js';
 
 const host = '127.0.0.1';
 const port = Number(process.argv[2] ?? 8080);
+const apiPort = Number(process.argv[3]);
 const root = await realpath(fileURLToPath(new URL('.', import.meta.url)));
 const mimeTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
@@ -62,6 +63,22 @@ async function readStaticFile(path) {
 }
 
 const server = createServer(async (request, response) => {
+  if (apiPort && request.url.startsWith('/api/')) {
+    const upstream = forward({
+      hostname: host, port: apiPort, path: request.url, method: request.method,
+      headers: { ...request.headers, host: `${host}:${apiPort}` },
+    }, (result) => {
+      response.writeHead(result.statusCode, result.headers);
+      result.pipe(response);
+    });
+    upstream.on('error', () => {
+      if (!response.headersSent) response.writeHead(502);
+      response.end();
+    });
+    response.on('close', () => upstream.destroy());
+    request.pipe(upstream);
+    return;
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
