@@ -1,19 +1,11 @@
 import { pageLink } from './layout.js';
 import { notFound } from './routes.js';
 
-const subjects = [
-  ['eng', 'Английский язык'],
-  ['tgo', 'Тест на готовность к обучению'],
-  ['algo', 'Алгоритмы'],
-  ['db', 'Базы данных'],
-];
-
 const relatedPages = {
   '/': [
     ['/learn', 'Учёба'], ['/practice', 'Практика'], ['/kt', 'Пробный КТ'],
     ['/ai', 'ИИ-наставник'], ['/plan', 'План до КТ'], ['/news', 'Новости и даты'],
   ],
-  '/learn': subjects.map(([id, label]) => [`/learn/${id}`, label]),
   '/practice': [
     ['/practice/mistakes', 'Работа над ошибками'], ['/practice/gaps', 'Карта дыр'],
     ['/practice/mixed', 'Смешанный тест'],
@@ -64,7 +56,7 @@ function appearanceSettings() {
   return settings;
 }
 
-export function createView(route, params) {
+export function createView(route) {
   const page = document.createElement('div');
   page.className = 'page';
   const content = document.createElement('div');
@@ -87,29 +79,12 @@ export function createView(route, params) {
     description.textContent = 'Для поступающих в магистратуру.';
   } else if (route.path === '/settings') {
     description.replaceWith(appearanceSettings());
-  } else if (route.path === '/learn' || route.path === '/practice' || route.path === '/me') {
+  } else if (route.path === '/practice' || route.path === '/me') {
     description.remove();
   }
 
   if (relatedPages[route.path]) {
     content.append(linkList(relatedPages[route.path], 'page-links'));
-  }
-
-  if (params.subject) {
-    const subject = subjects.find(([id]) => id === params.subject);
-    const subjectPath = `/learn/${encodeURIComponent(params.subject)}`;
-    const localNav = document.createElement('details');
-    localNav.className = 'local-nav';
-    localNav.open = window.matchMedia('(min-width: 1024px)').matches;
-    const summary = document.createElement('summary');
-    summary.textContent = params.section ? 'Оглавление' : 'Темы предмета';
-    const links = params.section
-      ? [[subjectPath, 'К темам предмета']]
-      : [[`${subjectPath}/demo/introduction`, 'Пример раздела']];
-    localNav.append(summary, linkList(links, 'local-links'));
-    page.classList.add('page-with-sidebar');
-    page.append(localNav);
-    if (subject) heading.textContent = `${route.title} · ${subject[1]}`;
   }
 
   page.append(content);
