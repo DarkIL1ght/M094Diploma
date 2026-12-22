@@ -1,5 +1,5 @@
-// Package quiz — тесты (B-06): подбор вопросов, ответы по ходу теста, итог и разбор. Пока работает режим
-// «тест по теме»; работа над ошибками и смешанный тест — B-07, XP и уровни за тест — геймификация (B-09).
+// Package quiz — тесты: подбор вопросов, ответы по ходу теста, итог и разбор. Режимы: тест по теме (B-06), работа над
+// ошибками и смешанный тест (B-07). XP и уровни за тест — геймификация (B-09).
 package quiz
 
 import (
@@ -8,6 +8,9 @@ import (
 	"math/rand/v2"
 	"slices"
 	"time"
+
+	"github.com/DarkIL1ght/M094Diploma/internal/app/content"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 )
 
 const (
@@ -16,6 +19,12 @@ const (
 	// RequiredStreak — сколько раз подряд нужно верно ответить на вопрос, чтобы он ушёл из «ошибок»
 	// (required_streak в GET /api/practice/mistakes).
 	RequiredStreak = 2
+	// MixedTestSize — вопросов в смешанном тесте, если count не задан.
+	MixedTestSize = 10
+	// MaxMistakes — больше вопросов в работу над ошибками не попадает, даже если ошибок или count больше.
+	MaxMistakes = 30
+	// MaxCount — наибольший count (TestCreate.count).
+	MaxCount = 50
 	// MaxSelected — больше вариантов выбрать нельзя (AnswerBody.selected, maxItems).
 	MaxSelected = 8
 )
@@ -36,14 +45,12 @@ const (
 var (
 	// ErrNotFound — нет такой темы, теста (или он чужой) или вопроса в тесте.
 	ErrNotFound = errors.New("не найдено")
-	// ErrNoQuestions — подобрать нечего: в теме нет действующих вопросов.
+	// ErrNoQuestions — подобрать нечего: в теме или предметах нет действующих вопросов, в «ошибках» пусто.
 	ErrNoQuestions = errors.New("нет вопросов")
 	// ErrFinished — тест уже завершён, ответы не принимаются.
 	ErrFinished = errors.New("тест завершён")
 	// ErrNotFinished — разбор доступен только после завершения.
 	ErrNotFinished = errors.New("тест не завершён")
-	// ErrUnsupportedMode — режим из контракта, который появится в B-07.
-	ErrUnsupportedMode = errors.New("режим пока не поддерживается")
 )
 
 // InvalidError — запрос не прошёл проверку; Message показывается пользователю (400 bad_request).
@@ -76,11 +83,11 @@ type Attempt struct {
 	Answers                 map[string][]string
 }
 
-// Candidate — действующий вопрос темы для подбора. Answered — сколько раз пользователь уже на него отвечал.
+// Candidate — действующий вопрос для подбора. Answered и Correct — сколько раз пользователь на него отвечал и сколько
+// раз верно. TopicID "" — вопрос без темы.
 type Candidate struct {
-	ID       string
-	SharedID string
-	Answered int
+	ID, SharedID, Subject, TopicID string
+	Answered, Correct              int
 }
 
 // NewAttempt — что сохранить при создании теста.
@@ -136,6 +143,10 @@ type Store interface {
 	TopicTitle(ctx context.Context, topicID string) (string, error)
 	// Candidates — действующие вопросы темы.
 	Candidates(ctx context.Context, sessionID, topicID string) ([]Candidate, error)
+	// SubjectCandidates — действующие вопросы предметов, включая вопросы без темы.
+	SubjectCandidates(ctx context.Context, sessionID string, subjects []string) ([]Candidate, error)
+	// MistakeCandidates — действующие вопросы в «ошибках» (InMistakes); первыми те, на которые не отвечали дольше всего.
+	MistakeCandidates(ctx context.Context, sessionID string) ([]Candidate, error)
 	// Create сохраняет тест. Если у сессии уже есть незавершённый тест того же режима и темы, новый не создаётся:
 	// возвращается id того, created = false.
 	Create(ctx context.Context, sessionID string, a NewAttempt) (id string, created bool, err error)
@@ -184,24 +195,23 @@ func New(store Store) *Service {
 	return &Service{store: store, now: time.Now}
 }
 
-// CreateRequest — TestCreate. Для темы нужен только TopicID.
+// CreateRequest — TestCreate. TopicID — только для ModeTopic; Subjects (пусто — все) и WeakBias — только для ModeMixed;
+// Count (nil — по умолчанию) — для ModeMistakes и ModeMixed.
 type CreateRequest struct {
 	Mode, TopicID string
+	Subjects      []string
+	Count         *int
+	WeakBias      bool
 }
 
-// Create начинает тест или возвращает незавершённый того же режима и темы (created = false).
+// Create начинает тест или возвращает незавершённый того же режима и темы (created = false). Настройки нового запроса
+// к незавершённому тесту не применяются.
 func (s *Service) Create(ctx context.Context, sessionID string, req CreateRequest) (Attempt, bool, error) {
-	switch req.Mode {
-	case ModeTopic:
-	case ModeMistakes, ModeMixed:
-		return Attempt{}, false, ErrUnsupportedMode
-	default:
-		return Attempt{}, false, invalid("mode — topic, mistakes или mixed")
+	req, err := req.normalize()
+	if err != nil {
+		return Attempt{}, false, err
 	}
-	if req.TopicID == "" {
-		return Attempt{}, false, invalid("Для теста по теме нужен topic_id")
-	}
-	title, err := s.store.TopicTitle(ctx, req.TopicID)
+	title, err := s.title(ctx, req)
 	if err != nil {
 		return Attempt{}, false, err
 	}
@@ -212,16 +222,15 @@ func (s *Service) Create(ctx context.Context, sessionID string, req CreateReques
 		a, err := s.store.Attempt(ctx, sessionID, id)
 		return a, false, err
 	}
-	cands, err := s.store.Candidates(ctx, sessionID, req.TopicID)
+	ids, err := s.pick(ctx, sessionID, req)
 	if err != nil {
 		return Attempt{}, false, err
 	}
-	ids := s.pick(cands, TopicTestSize)
 	if len(ids) == 0 {
 		return Attempt{}, false, ErrNoQuestions
 	}
 	id, created, err := s.store.Create(ctx, sessionID, NewAttempt{
-		Mode: req.Mode, TopicID: req.TopicID, Title: "Тест по теме «" + title + "»", QuestionIDs: ids, StartedAt: s.now(),
+		Mode: req.Mode, TopicID: req.TopicID, Title: title, QuestionIDs: ids, StartedAt: s.now(),
 	})
 	if err != nil {
 		return Attempt{}, false, err
@@ -230,18 +239,167 @@ func (s *Service) Create(ctx context.Context, sessionID string, req CreateReques
 	return a, created, err
 }
 
-// pick подбирает n вопросов: сначала те, на которые пользователь отвечал реже (новые вопросы раньше повторов),
-// среди равных — случайно (rand.Shuffle из math/rand/v2 безопасен для параллельных запросов, в отличие от
-// своего *rand.Rand). Вопросы с общим материалом (текст, таблица) идут подряд, группа — на месте первого
-// своего вопроса, чтобы материал не приходилось перечитывать.
-func (s *Service) pick(cands []Candidate, n int) []string {
-	cands = slices.Clone(cands)
-	rand.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
-	slices.SortStableFunc(cands, func(a, b Candidate) int { return a.Answered - b.Answered })
+// normalize проверяет запрос и подставляет значения по умолчанию; поля чужого режима отбрасываются.
+func (r CreateRequest) normalize() (CreateRequest, error) {
+	switch r.Mode {
+	case ModeTopic:
+		if r.TopicID == "" {
+			return r, invalid("Для теста по теме нужен topic_id")
+		}
+		return CreateRequest{Mode: r.Mode, TopicID: r.TopicID}, nil
+	case ModeMistakes, ModeMixed:
+	default:
+		return r, invalid("mode — topic, mistakes или mixed")
+	}
+
+	n := MixedTestSize
+	if r.Mode == ModeMistakes {
+		n = MaxMistakes
+	}
+	if r.Count != nil {
+		if n = *r.Count; n < 1 || n > MaxCount {
+			return r, invalid("count — от 1 до 50")
+		}
+	}
+	if r.Mode == ModeMistakes {
+		n = min(n, MaxMistakes)
+		return CreateRequest{Mode: r.Mode, Count: &n}, nil
+	}
+	subjects := r.Subjects
+	if len(subjects) == 0 {
+		subjects = content.Subjects
+	}
+	for _, id := range subjects {
+		if !slices.Contains(content.Subjects, id) {
+			return r, invalid("Нет такого предмета")
+		}
+	}
+	return CreateRequest{Mode: r.Mode, Subjects: subjects, Count: &n, WeakBias: r.WeakBias}, nil
+}
+
+func (s *Service) title(ctx context.Context, req CreateRequest) (string, error) {
+	switch req.Mode {
+	case ModeMistakes:
+		return "Работа над ошибками", nil
+	case ModeMixed:
+		return "Смешанный тест", nil
+	}
+	title, err := s.store.TopicTitle(ctx, req.TopicID)
+	return "Тест по теме «" + title + "»", err
+}
+
+// pick подбирает вопросы для нового теста в порядке показа.
+func (s *Service) pick(ctx context.Context, sessionID string, req CreateRequest) ([]string, error) {
+	switch req.Mode {
+	case ModeMistakes:
+		cands, err := s.store.MistakeCandidates(ctx, sessionID)
+		if err != nil {
+			return nil, err
+		}
+		cands = cands[:min(*req.Count, len(cands))]
+		shuffle(cands)
+		return grouped(cands), nil
+	case ModeMixed:
+		cands, err := s.store.SubjectCandidates(ctx, sessionID, req.Subjects)
+		if err != nil {
+			return nil, err
+		}
+		cands = pickMixed(cands, *req.Count, req.WeakBias)
+		shuffle(cands)
+		return grouped(cands), nil
+	}
+	cands, err := s.store.Candidates(ctx, sessionID, req.TopicID)
+	if err != nil {
+		return nil, err
+	}
+	freshFirst(cands)
 	// группа целиком не подтягивается: в теме бывает и по сотне вопросов к одной таблице, поэтому из группы
 	// в тест попадает столько вопросов, сколько выпало при подборе (иногда один)
-	cands = cands[:min(n, len(cands))]
+	return grouped(cands[:min(TopicTestSize, len(cands))]), nil
+}
 
+// shuffle перемешивает вопросы. rand.Shuffle из math/rand/v2 безопасен для параллельных запросов, в отличие от
+// своего *rand.Rand.
+func shuffle(cands []Candidate) {
+	rand.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
+}
+
+// freshFirst ставит первыми вопросы, на которые пользователь отвечал реже (новые раньше повторов); среди равных — случайно.
+func freshFirst(cands []Candidate) {
+	shuffle(cands)
+	slices.SortStableFunc(cands, func(a, b Candidate) int { return a.Answered - b.Answered })
+}
+
+// pickMixed выбирает n вопросов поровну из предметов (spread), внутри предмета — freshFirst. С weakBias не меньше
+// половины — из слабых тем, пока в них хватает вопросов.
+func pickMixed(cands []Candidate, n int, weakBias bool) []Candidate {
+	freshFirst(cands)
+	var chosen []Candidate
+	if weakBias {
+		weak := weakTopics(cands)
+		var fromWeak, other []Candidate
+		for _, c := range cands {
+			if weak[c.TopicID] {
+				fromWeak = append(fromWeak, c)
+			} else {
+				other = append(other, c)
+			}
+		}
+		var left []Candidate
+		chosen, left = spread(fromWeak, (n+1)/2)
+		cands = append(other, left...) // оставшиеся из слабых тем — после остальных вопросов своего предмета
+	}
+	more, _ := spread(cands, n-len(chosen))
+	return append(chosen, more...)
+}
+
+// weakTopics — темы с точностью ниже порога, как в «карте дыр» (study.Answers.Weak). Вопросы без темы не считаются.
+func weakTopics(cands []Candidate) map[string]bool {
+	answers := map[string]study.Answers{}
+	for _, c := range cands {
+		a := answers[c.TopicID]
+		a.Answered += c.Answered
+		a.Correct += c.Correct
+		answers[c.TopicID] = a
+	}
+	weak := map[string]bool{}
+	for id, a := range answers {
+		weak[id] = id != "" && a.Weak()
+	}
+	return weak
+}
+
+// spread берёт n вопросов по одному из каждого предмета по кругу, сохраняя порядок внутри предмета: поровну, а не
+// пропорционально числу вопросов (английских втрое больше остальных). Предмет кончился — добор из других.
+// Возвращает выбранные и оставшиеся.
+func spread(cands []Candidate, n int) (chosen, left []Candidate) {
+	bySubject := map[string][]Candidate{}
+	var subjects []string
+	for _, c := range cands {
+		if _, ok := bySubject[c.Subject]; !ok {
+			subjects = append(subjects, c.Subject)
+		}
+		bySubject[c.Subject] = append(bySubject[c.Subject], c)
+	}
+	// кому достанется лишний вопрос, когда n не делится поровну, — случайно
+	rand.Shuffle(len(subjects), func(i, j int) { subjects[i], subjects[j] = subjects[j], subjects[i] })
+	n = min(n, len(cands))
+	for len(chosen) < n {
+		for _, id := range subjects {
+			if q := bySubject[id]; len(q) > 0 && len(chosen) < n {
+				chosen, bySubject[id] = append(chosen, q[0]), q[1:]
+			}
+		}
+	}
+	for _, id := range subjects {
+		left = append(left, bySubject[id]...)
+	}
+	return chosen, left
+}
+
+// grouped — id вопросов в порядке показа: вопросы с общим материалом (текст, таблица) идут подряд, группа — на месте
+// первого своего вопроса, чтобы материал не приходилось перечитывать.
+func grouped(cands []Candidate) []string {
 	groupAt := map[string]int{} // материал → номер группы по первому вопросу
 	group := make([]int, len(cands))
 	for i, c := range cands {

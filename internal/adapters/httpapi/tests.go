@@ -17,7 +17,14 @@ const (
 	maxAnswerBody     = 4 << 10 // AnswerBody: до восьми идентификаторов вариантов
 )
 
-// Tests — HTTP-слой тестов (B-06). Все маршруты — для сессии.
+// noQuestions — сообщение 409 no_questions по режиму теста.
+var noQuestions = map[string]string{
+	quiz.ModeTopic:    "В теме пока нет вопросов",
+	quiz.ModeMistakes: "Ошибок нет",
+	quiz.ModeMixed:    "В выбранных предметах пока нет вопросов",
+}
+
+// Tests — HTTP-слой тестов (B-06, режимы практики — B-07). Все маршруты — для сессии.
 type Tests struct {
 	svc *quiz.Service
 	log *slog.Logger
@@ -40,14 +47,22 @@ func (h *Tests) Routes(mux *http.ServeMux, require func(http.Handler) http.Handl
 // create: POST /api/tests.
 func (h *Tests) create(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Mode    string `json:"mode"`
-		TopicID string `json:"topic_id"`
+		Mode     string   `json:"mode"`
+		TopicID  string   `json:"topic_id"`
+		Subjects []string `json:"subjects"`
+		Count    *int     `json:"count"`
+		WeakBias bool     `json:"weak_bias"`
 	}
 	if !decodeBody(w, r, maxTestCreateBody, &body, "Ожидается JSON с полем mode") {
 		return
 	}
 	sess, _ := SessionFrom(r.Context())
-	a, created, err := h.svc.Create(r.Context(), sess.ID, quiz.CreateRequest{Mode: body.Mode, TopicID: body.TopicID})
+	a, created, err := h.svc.Create(r.Context(), sess.ID, quiz.CreateRequest{Mode: body.Mode, TopicID: body.TopicID,
+		Subjects: body.Subjects, Count: body.Count, WeakBias: body.WeakBias})
+	if errors.Is(err, quiz.ErrNoQuestions) {
+		respond.Err(w, http.StatusConflict, "no_questions", noQuestions[body.Mode])
+		return
+	}
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -142,12 +157,8 @@ func (h *Tests) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &bad):
 		respond.Err(w, http.StatusBadRequest, "bad_request", bad.Message)
-	case errors.Is(err, quiz.ErrUnsupportedMode):
-		respond.Err(w, http.StatusBadRequest, "bad_request", "Этот режим пока недоступен: работает тест по теме")
 	case errors.Is(err, quiz.ErrNotFound):
 		respond.Err(w, http.StatusNotFound, "not_found", "Не найдено")
-	case errors.Is(err, quiz.ErrNoQuestions):
-		respond.Err(w, http.StatusConflict, "no_questions", "В теме пока нет вопросов")
 	case errors.Is(err, quiz.ErrFinished):
 		respond.Err(w, http.StatusConflict, "attempt_finished", "Тест уже завершён")
 	case errors.Is(err, quiz.ErrNotFinished):

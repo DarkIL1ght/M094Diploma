@@ -134,6 +134,26 @@ func TestTestsRoutesFollowContract(t *testing.T) {
 	}
 }
 
+func TestTestsPracticeModes(t *testing.T) {
+	srv, c, _ := newTestsServer(t, testsContent())
+	if v := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests", `{"mode":"mistakes"}`, http.StatusConflict); v["message"] != "Ошибок нет" {
+		t.Fatalf("пустые ошибки: %v", v)
+	}
+	mixed := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests", `{"mode":"mixed","subjects":["algorithms"],"count":1,"weak_bias":true}`, http.StatusCreated)
+	qs := items(t, mixed, "questions")
+	if mixed["mode"] != "mixed" || mixed["title"] != "Смешанный тест" || len(qs) != 1 {
+		t.Fatalf("смешанный: %v", mixed)
+	}
+	id, q := mixed["id"].(string), qs[0].(map[string]any)["id"].(string)
+	call(t, c, http.MethodPut, srv.URL+"/api/tests/"+id+"/answers/"+q, `{"selected":["b"]}`, nil)
+	getJSON(t, c, http.MethodPost, srv.URL+"/api/tests/"+id+"/finish", "", http.StatusOK)
+
+	m := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests", `{"mode":"mistakes"}`, http.StatusCreated)
+	if got := items(t, m, "questions"); m["mode"] != "mistakes" || len(got) != 1 || got[0].(map[string]any)["id"] != q {
+		t.Fatalf("работа над ошибками: %v", m)
+	}
+}
+
 func TestTestsErrors(t *testing.T) {
 	store := testsContent()
 	store.Topics = append(store.Topics, quiztest.Topic{ID: "topic-empty", Title: "Пусто"})
@@ -150,7 +170,11 @@ func TestTestsErrors(t *testing.T) {
 		{http.MethodPost, "/api/tests", `{"mode":"topic","topic_id":"topic-empty"}`, 409, "no_questions"},
 		{http.MethodPost, "/api/tests", `{"mode":"topic"}`, 400, "bad_request"},
 		{http.MethodPost, "/api/tests", `{"mode":"exam"}`, 400, "bad_request"},
-		{http.MethodPost, "/api/tests", `{"mode":"mixed"}`, 400, "bad_request"},
+		{http.MethodPost, "/api/tests", `{"mode":"mistakes"}`, 409, "no_questions"},
+		{http.MethodPost, "/api/tests", `{"mode":"mixed","subjects":["tgo"]}`, 409, "no_questions"},
+		{http.MethodPost, "/api/tests", `{"mode":"mixed","subjects":["physics"]}`, 400, "bad_request"},
+		{http.MethodPost, "/api/tests", `{"mode":"mixed","count":51}`, 400, "bad_request"},
+		{http.MethodPost, "/api/tests", `{"mode":"mixed","count":0}`, 400, "bad_request"},
 		{http.MethodPost, "/api/tests", `not json`, 400, "bad_request"},
 		{http.MethodGet, "/api/tests/test-999", "", 404, "not_found"},
 		{http.MethodPost, "/api/tests/test-999/finish", "", 404, "not_found"},

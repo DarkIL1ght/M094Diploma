@@ -1828,7 +1828,7 @@ components:
                   type: object
                   required: [topic_id, title, questions]
                   properties:
-                    topic_id: {type: string}
+                    topic_id: {type: string, nullable: true, description: "null — вопросы без темы, title «Без темы»"}
                     title: {type: string}
                     questions:
                       type: array

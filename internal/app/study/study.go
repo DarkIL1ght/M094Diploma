@@ -30,6 +30,9 @@ var subjectTitles = map[string]string{
 	"databases":  "Базы данных",
 }
 
+// SubjectTitle — название предмета; "" — такого предмета нет.
+func SubjectTitle(id string) string { return subjectTitles[id] }
+
 // Status — состояние темы в списке тем.
 type Status string
 
@@ -52,6 +55,12 @@ func (a Answers) Accuracy() *float64 {
 	}
 	v := float64(a.Correct) / float64(a.Answered)
 	return &v
+}
+
+// Weak — слабая тема («дыра»): ответов достаточно, а точность ниже WeakThreshold.
+func (a Answers) Weak() bool {
+	acc := a.Accuracy()
+	return acc != nil && *acc < WeakThreshold
 }
 
 // TopicRow — тема с прогрессом пользователя, как её отдаёт хранилище. ID — ext_id.
@@ -306,7 +315,7 @@ func newTopic(r TopicRow) Topic {
 
 // status: «дыра» важнее «изучено» — тему, прочитанную целиком, но решаемую плохо, надо показать.
 func status(r TopicRow) Status {
-	if acc := r.Answers.Accuracy(); acc != nil && *acc < WeakThreshold {
+	if r.Answers.Weak() {
 		return Gap
 	}
 	switch {
