@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
@@ -189,4 +190,23 @@ func TestResultZeroTotal(t *testing.T) {
 	if (quiz.Result{}).Accuracy() != 0 {
 		t.Fatal("пустой итог")
 	}
+}
+
+// Тесты начинают одновременно многие студенты: подбор не должен делить между запросами
+// непотокобезопасный генератор (ловит go test -race).
+func TestConcurrentCreate(t *testing.T) {
+	var qs []quiztest.Question
+	for i := range 30 {
+		qs = append(qs, q("q"+strconv.Itoa(i), "", "a"))
+	}
+	svc := quiz.New(quiztest.New(quiztest.Topic{ID: "t", Title: "Тема", Questions: qs}))
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Go(func() {
+			if _, _, err := svc.Create(context.Background(), "s"+strconv.Itoa(i), quiz.CreateRequest{Mode: quiz.ModeTopic, TopicID: "t"}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
 }

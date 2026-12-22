@@ -209,12 +209,12 @@ func (s *QuizStore) SaveAnswer(ctx context.Context, sessionID, attemptID, questi
 	if selected == nil {
 		selected = []string{}
 	}
+	if !uuidRe.MatchString(attemptID) {
+		return quiz.ErrNotFound
+	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// for share: завершение (Finish) держит for update, поэтому ответ не запишется в уже проверенный тест
 		var status string
-		if !uuidRe.MatchString(attemptID) {
-			return quiz.ErrNotFound
-		}
 		err := tx.QueryRow(ctx, `select status from test_attempts where id = $1 and session_id = $2 for share`,
 			attemptID, sessionID).Scan(&status)
 		if isNoRows(err) {

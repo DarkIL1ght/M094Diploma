@@ -168,12 +168,11 @@ func InMistakes(answered, correct, streak int) bool {
 type Service struct {
 	store Store
 	now   func() time.Time
-	rand  *rand.Rand
 }
 
 // New создаёт сервис.
 func New(store Store) *Service {
-	return &Service{store: store, now: time.Now, rand: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))}
+	return &Service{store: store, now: time.Now}
 }
 
 // CreateRequest — TestCreate. Для темы нужен только TopicID.
@@ -223,12 +222,15 @@ func (s *Service) Create(ctx context.Context, sessionID string, req CreateReques
 }
 
 // pick подбирает n вопросов: сначала те, на которые пользователь отвечал реже (новые вопросы раньше повторов),
-// среди равных — случайно. Вопросы с общим материалом (текст, таблица) идут подряд, группа — на месте первого
+// среди равных — случайно (rand.Shuffle из math/rand/v2 безопасен для параллельных запросов, в отличие от
+// своего *rand.Rand). Вопросы с общим материалом (текст, таблица) идут подряд, группа — на месте первого
 // своего вопроса, чтобы материал не приходилось перечитывать.
 func (s *Service) pick(cands []Candidate, n int) []string {
 	cands = slices.Clone(cands)
-	s.rand.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
+	rand.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
 	slices.SortStableFunc(cands, func(a, b Candidate) int { return a.Answered - b.Answered })
+	// группа целиком не подтягивается: в теме бывает и по сотне вопросов к одной таблице, поэтому из группы
+	// в тест попадает столько вопросов, сколько выпало при подборе (иногда один)
 	cands = cands[:min(n, len(cands))]
 
 	groupAt := map[string]int{} // материал → номер группы по первому вопросу
