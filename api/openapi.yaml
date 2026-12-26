@@ -676,7 +676,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NoSession'}
         '409':
-          description: Уже есть незавершённая попытка (`attempt_active`)
+          description: Уже есть незавершённая попытка (`attempt_active`) или вопросов для варианта нет (`no_questions`)
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -850,6 +850,7 @@ paths:
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/ReviewItem'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NoSession'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409':

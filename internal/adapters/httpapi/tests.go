@@ -123,13 +123,8 @@ func (h *Tests) finish(w http.ResponseWriter, r *http.Request) {
 
 // review: GET /api/tests/{attemptId}/review?only_mistakes=….
 func (h *Tests) review(w http.ResponseWriter, r *http.Request) {
-	only := false
-	switch r.URL.Query().Get("only_mistakes") {
-	case "", "false":
-	case "true":
-		only = true
-	default:
-		respond.Err(w, http.StatusBadRequest, "bad_request", "only_mistakes — true или false")
+	only, ok := onlyMistakes(w, r)
+	if !ok {
 		return
 	}
 	sess, _ := SessionFrom(r.Context())
@@ -150,6 +145,18 @@ func (h *Tests) review(w http.ResponseWriter, r *http.Request) {
 			SectionID: optional(it.SectionID), ListenText: listen}
 	}
 	respond.JSON(w, http.StatusOK, out)
+}
+
+// onlyMistakes читает параметр only_mistakes; если он неверный, отвечает 400 и возвращает ok = false.
+func onlyMistakes(w http.ResponseWriter, r *http.Request) (only, ok bool) {
+	switch r.URL.Query().Get("only_mistakes") {
+	case "", "false":
+		return false, true
+	case "true":
+		return true, true
+	}
+	respond.Err(w, http.StatusBadRequest, "bad_request", "only_mistakes — true или false")
+	return false, false
 }
 
 func (h *Tests) fail(w http.ResponseWriter, r *http.Request, err error) {

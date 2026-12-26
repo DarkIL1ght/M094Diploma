@@ -84,10 +84,10 @@ type Attempt struct {
 }
 
 // Candidate — действующий вопрос для подбора. Answered и Correct — сколько раз пользователь на него отвечал и сколько
-// раз верно. TopicID "" — вопрос без темы.
+// раз верно. TopicID "" — вопрос без темы. Kind — single или multiple.
 type Candidate struct {
-	ID, SharedID, Subject, TopicID string
-	Answered, Correct              int
+	ID, SharedID, Subject, TopicID, Kind string
+	Answered, Correct                    int
 }
 
 // NewAttempt — что сохранить при создании теста.
@@ -298,7 +298,7 @@ func (s *Service) pick(ctx context.Context, sessionID string, req CreateRequest)
 		}
 		cands = cands[:min(*req.Count, len(cands))]
 		shuffle(cands)
-		return grouped(cands), nil
+		return Grouped(cands), nil
 	case ModeMixed:
 		cands, err := s.store.SubjectCandidates(ctx, sessionID, req.Subjects)
 		if err != nil {
@@ -306,16 +306,16 @@ func (s *Service) pick(ctx context.Context, sessionID string, req CreateRequest)
 		}
 		cands = pickMixed(cands, *req.Count, req.WeakBias)
 		shuffle(cands)
-		return grouped(cands), nil
+		return Grouped(cands), nil
 	}
 	cands, err := s.store.Candidates(ctx, sessionID, req.TopicID)
 	if err != nil {
 		return nil, err
 	}
-	freshFirst(cands)
+	FreshFirst(cands)
 	// группа целиком не подтягивается: в теме бывает и по сотне вопросов к одной таблице, поэтому из группы
 	// в тест попадает столько вопросов, сколько выпало при подборе (иногда один)
-	return grouped(cands[:min(TopicTestSize, len(cands))]), nil
+	return Grouped(cands[:min(TopicTestSize, len(cands))]), nil
 }
 
 // shuffle перемешивает вопросы. rand.Shuffle из math/rand/v2 безопасен для параллельных запросов, в отличие от
@@ -324,16 +324,16 @@ func shuffle(cands []Candidate) {
 	rand.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
 }
 
-// freshFirst ставит первыми вопросы, на которые пользователь отвечал реже (новые раньше повторов); среди равных — случайно.
-func freshFirst(cands []Candidate) {
+// FreshFirst ставит первыми вопросы, на которые пользователь отвечал реже (новые раньше повторов); среди равных — случайно.
+func FreshFirst(cands []Candidate) {
 	shuffle(cands)
 	slices.SortStableFunc(cands, func(a, b Candidate) int { return a.Answered - b.Answered })
 }
 
-// pickMixed выбирает n вопросов поровну из предметов (spread), внутри предмета — freshFirst. С weakBias не меньше
+// pickMixed выбирает n вопросов поровну из предметов (spread), внутри предмета — FreshFirst. С weakBias не меньше
 // половины — из слабых тем, пока в них хватает вопросов.
 func pickMixed(cands []Candidate, n int, weakBias bool) []Candidate {
-	freshFirst(cands)
+	FreshFirst(cands)
 	var chosen []Candidate
 	if weakBias {
 		weak := weakTopics(cands)
@@ -397,9 +397,9 @@ func spread(cands []Candidate, n int) (chosen, left []Candidate) {
 	return chosen, left
 }
 
-// grouped — id вопросов в порядке показа: вопросы с общим материалом (текст, таблица) идут подряд, группа — на месте
+// Grouped — id вопросов в порядке показа: вопросы с общим материалом (текст, таблица) идут подряд, группа — на месте
 // первого своего вопроса, чтобы материал не приходилось перечитывать.
-func grouped(cands []Candidate) []string {
+func Grouped(cands []Candidate) []string {
 	groupAt := map[string]int{} // материал → номер группы по первому вопросу
 	group := make([]int, len(cands))
 	for i, c := range cands {
@@ -432,12 +432,21 @@ func (s *Service) Get(ctx context.Context, sessionID, attemptID string) (Attempt
 
 // Answer сохраняет ответ на вопрос. Варианты должны быть из этого вопроса, без повторов; для single — не больше одного.
 func (s *Service) Answer(ctx context.Context, sessionID, attemptID, questionID string, selected []string) error {
-	if len(selected) > MaxSelected {
-		return invalid("Слишком много вариантов")
-	}
 	t, err := s.store.AnswerTarget(ctx, sessionID, attemptID, questionID)
 	if err != nil {
 		return err
+	}
+	if err := CheckSelected(t, selected); err != nil {
+		return err
+	}
+	return s.store.SaveAnswer(ctx, sessionID, attemptID, questionID, selected)
+}
+
+// CheckSelected проверяет выбранные варианты: они из этого вопроса, без повторов, для single — не больше одного.
+// Ошибка — *InvalidError.
+func CheckSelected(t AnswerTarget, selected []string) error {
+	if len(selected) > MaxSelected {
+		return invalid("Слишком много вариантов")
 	}
 	if t.Kind == "single" && len(selected) > 1 {
 		return invalid("В этом вопросе один ответ")
@@ -450,7 +459,7 @@ func (s *Service) Answer(ctx context.Context, sessionID, attemptID, questionID s
 			return invalid("Вариант выбран дважды")
 		}
 	}
-	return s.store.SaveAnswer(ctx, sessionID, attemptID, questionID, selected)
+	return nil
 }
 
 // Finish завершает тест и возвращает итог; повторный вызов — тот же итог.

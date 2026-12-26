@@ -41,7 +41,7 @@ func (s *QuizStore) TopicTitle(ctx context.Context, topicID string) (string, err
 
 // candidates — действующие вопросы действующих тем с ответами пользователя ($1 — сессия); условие и порядок дописываются.
 const candidates = `
-	select q.ext_id, coalesce(m.ext_id, ''), q.subject::text, coalesce(t.ext_id, ''),
+	select q.ext_id, coalesce(m.ext_id, ''), q.subject::text, coalesce(t.ext_id, ''), q.kind,
 	       coalesce(p.answered, 0)::int, coalesce(p.correct, 0)::int
 	from questions q
 	left join topics t on t.id = q.topic_id
@@ -52,28 +52,28 @@ const candidates = `
 // inMistakes — quiz.InMistakes для question_progress p; $2 — quiz.RequiredStreak.
 const inMistakes = `p.answered > p.correct and p.correct_streak < $2`
 
-func (s *QuizStore) candidates(ctx context.Context, sql string, args ...any) ([]quiz.Candidate, error) {
-	rows, err := s.pool.Query(ctx, sql, args...)
+func queryCandidates(ctx context.Context, pool *pgxpool.Pool, sql string, args ...any) ([]quiz.Candidate, error) {
+	rows, err := pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (quiz.Candidate, error) {
 		var c quiz.Candidate
-		err := r.Scan(&c.ID, &c.SharedID, &c.Subject, &c.TopicID, &c.Answered, &c.Correct)
+		err := r.Scan(&c.ID, &c.SharedID, &c.Subject, &c.TopicID, &c.Kind, &c.Answered, &c.Correct)
 		return c, err
 	})
 }
 
 func (s *QuizStore) Candidates(ctx context.Context, sessionID, topicID string) ([]quiz.Candidate, error) {
-	return s.candidates(ctx, candidates+`t.ext_id = $2 order by q.id`, sessionID, topicID)
+	return queryCandidates(ctx, s.pool, candidates+`t.ext_id = $2 order by q.id`, sessionID, topicID)
 }
 
 func (s *QuizStore) SubjectCandidates(ctx context.Context, sessionID string, subjects []string) ([]quiz.Candidate, error) {
-	return s.candidates(ctx, candidates+`q.subject = any($2::text[]) order by q.id`, sessionID, subjects)
+	return queryCandidates(ctx, s.pool, candidates+`q.subject = any($2::text[]) order by q.id`, sessionID, subjects)
 }
 
 func (s *QuizStore) MistakeCandidates(ctx context.Context, sessionID string) ([]quiz.Candidate, error) {
-	return s.candidates(ctx, candidates+inMistakes+` order by p.last_answered_at, q.id`, sessionID, quiz.RequiredStreak)
+	return queryCandidates(ctx, s.pool, candidates+inMistakes+` order by p.last_answered_at, q.id`, sessionID, quiz.RequiredStreak)
 }
 
 // Mistakes — practice.Mistakes: те же вопросы, что у MistakeCandidates, с текстом и темой.
@@ -148,7 +148,7 @@ func (s *QuizStore) Create(ctx context.Context, sessionID string, a quiz.NewAtte
 	return id, false, err
 }
 
-// questionCols — вопрос теста; соединяется с test_questions tq и questions q.
+// questionCols — вопрос теста или задание КТ; соединяется с test_questions или kt_tasks tq и questions q.
 const questionCols = `
 	q.ext_id, q.subject::text, coalesce(t.ext_id, ''), q.kind, q.text_md,
 	coalesce(q.code_lang, ''), coalesce(q.code_source, ''),
@@ -189,11 +189,18 @@ func header(ctx context.Context, db pgx.Tx, sessionID, attemptID string) (quiz.A
 	return a, nil
 }
 
-// options дописывает к вопросам варианты по порядку; correct — ещё и верные варианты по вопросу.
-func options(ctx context.Context, db pgx.Tx, attemptID string, qs []quiz.Question) (map[string][]string, error) {
+// Таблицы заданий: у обеих есть attempt_id, position, question_id и selected.
+const (
+	testQuestions = "test_questions"
+	ktTasks       = "kt_tasks"
+)
+
+// options дописывает к вопросам попытки варианты по порядку; возвращает верные варианты по вопросу.
+// table — testQuestions или ktTasks.
+func options(ctx context.Context, db pgx.Tx, table, attemptID string, qs []quiz.Question) (map[string][]string, error) {
 	rows, err := db.Query(ctx, `
 		select q.ext_id, o.ext_id, o.text_md, o.is_correct
-		from test_questions tq
+		from `+table+` tq
 		join questions q on q.id = tq.question_id
 		join question_options o on o.question_id = q.id
 		where tq.attempt_id = $1
@@ -221,13 +228,13 @@ func options(ctx context.Context, db pgx.Tx, attemptID string, qs []quiz.Questio
 
 // readOnly выполняет f в транзакции только для чтения: тест и его варианты читаются из одного снимка
 // (REPEATABLE READ), даже если seed перезагружают в это же время.
-func (s *QuizStore) readOnly(ctx context.Context, f func(pgx.Tx) error) error {
-	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, f)
+func readOnly(ctx context.Context, pool *pgxpool.Pool, f func(pgx.Tx) error) error {
+	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, f)
 }
 
 func (s *QuizStore) Attempt(ctx context.Context, sessionID, attemptID string) (quiz.Attempt, error) {
 	var a quiz.Attempt
-	err := s.readOnly(ctx, func(tx pgx.Tx) error {
+	err := readOnly(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
 		if a, err = header(ctx, tx, sessionID, attemptID); err != nil {
 			return err
@@ -251,7 +258,7 @@ func (s *QuizStore) Attempt(ctx context.Context, sessionID, attemptID string) (q
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		_, err = options(ctx, tx, a.ID, a.Questions)
+		_, err = options(ctx, tx, testQuestions, a.ID, a.Questions)
 		return err
 	})
 	return a, err
@@ -384,26 +391,7 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 			where tq.attempt_id = $1 and tq.question_id = r.question_id`, attemptID, ids, oks); err != nil {
 			return err
 		}
-		// счётчики ответов; added — вопросы, которых не было в «ошибках», а теперь есть (quiz.InMistakes)
-		err = tx.QueryRow(ctx, `
-			with old as (
-			    select question_id, answered, correct, correct_streak from question_progress
-			    where session_id = $1 and question_id = any($2::bigint[])
-			), up as (
-			    insert into question_progress as p (session_id, question_id, answered, correct, correct_streak, last_answered_at)
-			    select $1, r.question_id, 1, r.ok::int, r.ok::int, $4
-			    from unnest($2::bigint[], $3::boolean[]) as r(question_id, ok)
-			    on conflict (session_id, question_id) do update set
-			        answered = p.answered + 1,
-			        correct = p.correct + excluded.correct,
-			        correct_streak = case when excluded.correct = 1 then p.correct_streak + 1 else 0 end,
-			        last_answered_at = excluded.last_answered_at
-			    returning p.question_id, p.answered, p.correct, p.correct_streak
-			)
-			select count(*)::int from up left join old using (question_id)
-			where up.answered > up.correct and up.correct_streak < $5
-			  and not coalesce(old.answered > old.correct and old.correct_streak < $5, false)`,
-			sessionID, answeredIDs, answeredOKs, now, quiz.RequiredStreak).Scan(&res.MistakesAdded)
+		res.MistakesAdded, err = recordAnswers(ctx, tx, sessionID, answeredIDs, answeredOKs, now)
 		if err != nil {
 			return err
 		}
@@ -417,9 +405,36 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 	return res, err
 }
 
+// recordAnswers пополняет счётчики ответов question_progress — общие для тестов и пробного КТ. added — вопросы, которых
+// не было в «ошибках», а теперь есть (quiz.InMistakes). Строки берутся по порядку question_id, чтобы одновременные
+// завершения теста и КТ с общими вопросами не заблокировали друг друга.
+func recordAnswers(ctx context.Context, tx pgx.Tx, sessionID string, ids []int64, oks []bool, now time.Time) (added int, err error) {
+	err = tx.QueryRow(ctx, `
+		with old as (
+		    select question_id, answered, correct, correct_streak from question_progress
+		    where session_id = $1 and question_id = any($2::bigint[])
+		), up as (
+		    insert into question_progress as p (session_id, question_id, answered, correct, correct_streak, last_answered_at)
+		    select $1, r.question_id, 1, r.ok::int, r.ok::int, $4
+		    from unnest($2::bigint[], $3::boolean[]) as r(question_id, ok)
+		    order by r.question_id
+		    on conflict (session_id, question_id) do update set
+		        answered = p.answered + 1,
+		        correct = p.correct + excluded.correct,
+		        correct_streak = case when excluded.correct = 1 then p.correct_streak + 1 else 0 end,
+		        last_answered_at = excluded.last_answered_at
+		    returning p.question_id, p.answered, p.correct, p.correct_streak
+		)
+		select count(*)::int from up left join old using (question_id)
+		where up.answered > up.correct and up.correct_streak < $5
+		  and not coalesce(old.answered > old.correct and old.correct_streak < $5, false)`,
+		sessionID, ids, oks, now, quiz.RequiredStreak).Scan(&added)
+	return added, err
+}
+
 func (s *QuizStore) Review(ctx context.Context, sessionID, attemptID string) ([]quiz.ReviewItem, error) {
 	var items []quiz.ReviewItem
-	err := s.readOnly(ctx, func(tx pgx.Tx) error {
+	err := readOnly(ctx, s.pool, func(tx pgx.Tx) error {
 		a, err := header(ctx, tx, sessionID, attemptID)
 		if err != nil {
 			return err
@@ -449,7 +464,7 @@ func (s *QuizStore) Review(ctx context.Context, sessionID, attemptID string) ([]
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		correct, err := options(ctx, tx, a.ID, qs)
+		correct, err := options(ctx, tx, testQuestions, a.ID, qs)
 		if err != nil {
 			return err
 		}

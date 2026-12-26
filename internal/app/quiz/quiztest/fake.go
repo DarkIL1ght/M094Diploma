@@ -96,7 +96,7 @@ func (s *Store) Candidates(_ context.Context, sessionID, topicID string) ([]quiz
 
 func (s *Store) candidate(sessionID string, q Question) quiz.Candidate {
 	p := s.progress[sessionID][q.ID]
-	return quiz.Candidate{ID: q.ID, SharedID: q.SharedID, Subject: q.Subject, TopicID: q.TopicID, Answered: p.answered, Correct: p.correct}
+	return quiz.Candidate{ID: q.ID, SharedID: q.SharedID, Subject: q.Subject, TopicID: q.TopicID, Kind: q.Kind, Answered: p.answered, Correct: p.correct}
 }
 
 func (s *Store) SubjectCandidates(_ context.Context, sessionID string, subjects []string) ([]quiz.Candidate, error) {
