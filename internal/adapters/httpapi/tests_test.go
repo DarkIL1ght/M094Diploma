@@ -48,7 +48,7 @@ func TestTestsRoutesFollowContract(t *testing.T) {
 
 	// TestAttempt: обязательные поля; Question — без верных ответов
 	a := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests", start, http.StatusCreated)
-	hasKeys(t, "TestAttempt", a, "id", "mode", "title", "status", "started_at", "questions", "answers")
+	hasKeys(t, "TestAttempt", a, "id", "mode", "title", "status", "started_at", "questions", "answers", "resumed")
 	if a["mode"] != "topic" || a["status"] != "active" || a["title"] != "Тест по теме «Сортировки»" {
 		t.Fatalf("тест: %v", a)
 	}
@@ -87,6 +87,7 @@ func TestTestsRoutesFollowContract(t *testing.T) {
 		}
 	}
 	got := getJSON(t, c, http.MethodGet, srv.URL+"/api/tests/"+id, "", http.StatusOK)
+	hasKeys(t, "TestAttempt", got, "id", "mode", "title", "status", "started_at", "questions", "answers") // resumed — только у POST
 	answers := got["answers"].(map[string]any)
 	if len(answers) != 2 || answers["q-1"].([]any)[0] != "a" {
 		t.Fatalf("ответы после перезагрузки: %v", answers)
@@ -134,6 +135,72 @@ func TestTestsRoutesFollowContract(t *testing.T) {
 	}
 }
 
+func TestTestsPracticeModes(t *testing.T) {
+	srv, c, _ := newTestsServer(t, testsContent())
+	if v := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests", `{"mode":"mistakes"}`, http.StatusConflict); v["message"] != "Ошибок нет" {
+		t.Fatalf("пустые ошибки: %v", v)
+	}
+	mixed := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests", `{"mode":"mixed","subjects":["algorithms"],"count":1,"weak_bias":true}`, http.StatusCreated)
+	qs := items(t, mixed, "questions")
+	if mixed["mode"] != "mixed" || mixed["title"] != "Смешанный тест" || len(qs) != 1 {
+		t.Fatalf("смешанный: %v", mixed)
+	}
+	id, q := mixed["id"].(string), qs[0].(map[string]any)["id"].(string)
+	call(t, c, http.MethodPut, srv.URL+"/api/tests/"+id+"/answers/"+q, `{"selected":["b"]}`, nil)
+	getJSON(t, c, http.MethodPost, srv.URL+"/api/tests/"+id+"/finish", "", http.StatusOK)
+
+	m := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests", `{"mode":"mistakes"}`, http.StatusCreated)
+	if got := items(t, m, "questions"); m["mode"] != "mistakes" || len(got) != 1 || got[0].(map[string]any)["id"] != q {
+		t.Fatalf("работа над ошибками: %v", m)
+	}
+}
+
+// Незавершённый тест режима возвращается вместо нового: 200 и resumed = true, настройки запроса не применяются.
+// Новый — 201 и resumed = false.
+func TestTestsResumed(t *testing.T) {
+	store := testsContent()
+	store.Topics = append(store.Topics, quiztest.Topic{ID: "topic-sql", Title: "SQL", Questions: []quiztest.Question{
+		{Question: quiz.Question{ID: "q-sql", Subject: "databases", TopicID: "topic-sql", Kind: "single", TextMD: "?",
+			Options: []quiz.Option{{ID: "a", TextMD: "1"}, {ID: "b", TextMD: "2"}}}, Correct: []string{"a"}},
+	}})
+	srv, c, _ := newTestsServer(t, store)
+	post := func(body string, status int, resumed bool) (id string, subjects map[string]bool) {
+		t.Helper()
+		a := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests", body, status)
+		if a["resumed"] != resumed {
+			t.Fatalf("%s: resumed = %v, ожидалось %v", body, a["resumed"], resumed)
+		}
+		subjects = map[string]bool{}
+		for _, q := range items(t, a, "questions") {
+			subjects[q.(map[string]any)["subject"].(string)] = true
+		}
+		return a["id"].(string), subjects
+	}
+	finish := func(id string) {
+		t.Helper()
+		getJSON(t, c, http.MethodPost, srv.URL+"/api/tests/"+id+"/finish", "", http.StatusOK)
+	}
+
+	// mixed: просили только базы данных, но открыт тест по алгоритмам — он и вернулся
+	onlyDB := `{"mode":"mixed","subjects":["databases"],"count":1}`
+	first, _ := post(`{"mode":"mixed","subjects":["algorithms"]}`, http.StatusCreated, false)
+	again, subjects := post(onlyDB, http.StatusOK, true)
+	if again != first || !subjects["algorithms"] || subjects["databases"] {
+		t.Fatalf("вернулся %s (открыт %s), предметы %v", again, first, subjects)
+	}
+	call(t, c, http.MethodPut, srv.URL+"/api/tests/"+first+"/answers/q-1", `{"selected":["b"]}`, nil) // будет ошибка
+	finish(first)
+	// тест завершён — новый запрос начинает тест со своими настройками
+	if id, subjects := post(onlyDB, http.StatusCreated, false); id == first || !subjects["databases"] || subjects["algorithms"] {
+		t.Fatalf("новый тест %s, предметы %v", id, subjects)
+	}
+
+	mistakes, _ := post(`{"mode":"mistakes"}`, http.StatusCreated, false)
+	if id, _ := post(`{"mode":"mistakes","count":1}`, http.StatusOK, true); id != mistakes {
+		t.Fatalf("работа над ошибками: %s вместо %s", id, mistakes)
+	}
+}
+
 func TestTestsErrors(t *testing.T) {
 	store := testsContent()
 	store.Topics = append(store.Topics, quiztest.Topic{ID: "topic-empty", Title: "Пусто"})
@@ -150,7 +217,11 @@ func TestTestsErrors(t *testing.T) {
 		{http.MethodPost, "/api/tests", `{"mode":"topic","topic_id":"topic-empty"}`, 409, "no_questions"},
 		{http.MethodPost, "/api/tests", `{"mode":"topic"}`, 400, "bad_request"},
 		{http.MethodPost, "/api/tests", `{"mode":"exam"}`, 400, "bad_request"},
-		{http.MethodPost, "/api/tests", `{"mode":"mixed"}`, 400, "bad_request"},
+		{http.MethodPost, "/api/tests", `{"mode":"mistakes"}`, 409, "no_questions"},
+		{http.MethodPost, "/api/tests", `{"mode":"mixed","subjects":["tgo"]}`, 409, "no_questions"},
+		{http.MethodPost, "/api/tests", `{"mode":"mixed","subjects":["physics"]}`, 400, "bad_request"},
+		{http.MethodPost, "/api/tests", `{"mode":"mixed","count":51}`, 400, "bad_request"},
+		{http.MethodPost, "/api/tests", `{"mode":"mixed","count":0}`, 400, "bad_request"},
 		{http.MethodPost, "/api/tests", `not json`, 400, "bad_request"},
 		{http.MethodGet, "/api/tests/test-999", "", 404, "not_found"},
 		{http.MethodPost, "/api/tests/test-999/finish", "", 404, "not_found"},

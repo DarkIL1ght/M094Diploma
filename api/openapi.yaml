@@ -451,7 +451,9 @@ paths:
         - `mixed` — вопросы из выбранных предметов (`subjects`, `count`, `weak_bias`).
 
         Вопросы с общим материалом идут подряд. Верные ответы в ответе не отдаются.
-        Если есть незавершённый тест того же режима и темы, возвращается он (`200`), иначе создаётся новый (`201`).
+        Если есть незавершённый тест того же режима и темы, возвращается он (`200`, `resumed: true`), иначе создаётся
+        новый (`201`, `resumed: false`). У `mistakes` и `mixed` незавершённый тест один на режим: `subjects`, `count` и
+        `weak_bias` нового запроса к нему не применяются. Чтобы начать тест с другими настройками, его нужно завершить.
       operationId: createTest
       requestBody:
         required: true
@@ -470,12 +472,12 @@ paths:
           description: Продолжаем незавершённый тест
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/TestAttempt'}
+              schema: {$ref: '#/components/schemas/TestAttemptCreated'}
         '201':
           description: Новый тест
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/TestAttempt'}
+              schema: {$ref: '#/components/schemas/TestAttemptCreated'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NoSession'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -1708,6 +1710,32 @@ components:
               - {id: opt-a, text_md: Быстрая сортировка}
               - {id: opt-b, text_md: Сортировка пузырьком}
         answers: {q-120: [opt-a]}
+    TestAttemptCreated:
+      allOf:
+        - $ref: '#/components/schemas/TestAttempt'
+        - type: object
+          required: [resumed]
+          properties:
+            resumed: {type: boolean, description: "Отдан незавершённый тест, а не новый: настройки запроса не применены"}
+      example:
+        id: test-77
+        mode: topic
+        title: Тест по теме «Сортировки»
+        status: active
+        started_at: '2026-11-17T09:30:00Z'
+        questions:
+          - id: q-120
+            subject: algorithms
+            topic_id: topic-sorting
+            kind: single
+            text_md: Какая сложность у сортировки слиянием?
+            code: null
+            shared_material: null
+            options:
+              - {id: opt-a, text_md: O(n log n)}
+              - {id: opt-b, text_md: O(n²)}
+        answers: {}
+        resumed: false
     AnswerBody:
       type: object
       required: [selected]
@@ -1828,7 +1856,7 @@ components:
                   type: object
                   required: [topic_id, title, questions]
                   properties:
-                    topic_id: {type: string}
+                    topic_id: {type: string, nullable: true, description: "null — вопросы без темы, title «Без темы»"}
                     title: {type: string}
                     questions:
                       type: array

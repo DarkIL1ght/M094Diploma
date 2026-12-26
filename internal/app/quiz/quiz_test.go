@@ -87,11 +87,6 @@ func TestCreateGroupsSharedMaterial(t *testing.T) {
 func TestCreateModes(t *testing.T) {
 	svc := quiz.New(quiztest.New(quiztest.Topic{ID: "t", Title: "Тема"}))
 	ctx := context.Background()
-	for _, mode := range []string{quiz.ModeMistakes, quiz.ModeMixed} {
-		if _, _, err := svc.Create(ctx, "me", quiz.CreateRequest{Mode: mode}); !errors.Is(err, quiz.ErrUnsupportedMode) {
-			t.Errorf("%s: %v", mode, err)
-		}
-	}
 	var bad *quiz.InvalidError
 	for _, req := range []quiz.CreateRequest{{Mode: "exam"}, {Mode: ""}, {Mode: quiz.ModeTopic}} {
 		if _, _, err := svc.Create(ctx, "me", req); !errors.As(err, &bad) {
