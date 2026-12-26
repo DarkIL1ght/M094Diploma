@@ -111,25 +111,27 @@ func (s *Service) Mistakes(ctx context.Context, sessionID string) (MistakeList, 
 	if err != nil {
 		return MistakeList{}, err
 	}
+	type key struct{ subject, topicID string } // вопросы без темы бывают в разных предметах
+	at := map[key]int{}                        // тема → её место в topics предмета
+	topics := map[string][]MistakeTopic{}      // предмет → темы
+	for _, m := range rows {
+		k := key{m.Subject, m.TopicID}
+		i, ok := at[k]
+		if !ok {
+			title := m.TopicTitle
+			if m.TopicID == "" {
+				title = "Без темы"
+			}
+			i = len(topics[m.Subject])
+			at[k] = i
+			topics[m.Subject] = append(topics[m.Subject], MistakeTopic{ID: m.TopicID, Title: title})
+		}
+		topics[m.Subject][i].Questions = append(topics[m.Subject][i].Questions, m)
+	}
 	list := MistakeList{Total: len(rows)}
 	for _, subject := range content.Subjects {
-		var topics []MistakeTopic
-		for _, m := range rows {
-			if m.Subject != subject {
-				continue
-			}
-			i := slices.IndexFunc(topics, func(t MistakeTopic) bool { return t.ID == m.TopicID })
-			if i < 0 {
-				title := m.TopicTitle
-				if m.TopicID == "" {
-					title = "Без темы"
-				}
-				i, topics = len(topics), append(topics, MistakeTopic{ID: m.TopicID, Title: title})
-			}
-			topics[i].Questions = append(topics[i].Questions, m)
-		}
-		if len(topics) > 0 {
-			list.Groups = append(list.Groups, MistakeGroup{Subject: subject, Topics: topics})
+		if len(topics[subject]) > 0 {
+			list.Groups = append(list.Groups, MistakeGroup{Subject: subject, Topics: topics[subject]})
 		}
 	}
 	return list, nil

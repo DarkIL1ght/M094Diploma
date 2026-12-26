@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/postgres"
@@ -153,5 +154,60 @@ func TestPracticeGapsAndWeakTopics(t *testing.T) {
 	if err != nil || sum.MistakesCount != 2 || len(sum.WeakTopics) != 1 ||
 		sum.WeakTopics[0] != (practice.WeakTopic{ID: "t-db", Title: "SQL", Subject: "databases", Accuracy: 0.2}) {
 		t.Fatalf("сводка: %+v, %v", sum, err)
+	}
+}
+
+// Слабая тема для weak_bias и для «карты дыр» — одна и та же, в том числе после вывода вопросов из оборота:
+// ответы на выведенные вопросы не учитываются ни там, ни там.
+func TestPracticeWeakTopicsIgnoreRetired(t *testing.T) {
+	e := newQuizEnv(t)
+	ctx := context.Background()
+	question := func(id, topic string) string {
+		return `{"ext_id":"` + id + `","topic":"` + topic + `","kind":"single","text_md":"?","explanation_md":".",
+			"options":[{"ext_id":"a","text_md":"да","is_correct":true},{"ext_id":"b","text_md":"нет","is_correct":false}]}`
+	}
+	seed := func(old ...string) {
+		t.Helper()
+		var qs []string
+		for _, id := range old {
+			qs = append(qs, question(id, "t-db"))
+		}
+		for _, id := range []string{"n1", "n2", "n3", "n4"} { // новая тема: на неё ещё не отвечали
+			qs = append(qs, question(id, "t-empty"))
+		}
+		fs := quizSeed("?")
+		fs["databases/questions.json"].Data = []byte(`[` + strings.Join(qs, ",") + `]`)
+		e.seed(fs)
+	}
+	// weak — слабые темы по «карте дыр» (хаб практики) и сколько вопросов темы t-db попало в mixed с weak_bias
+	weak := func() (topics []string, fromOld int) {
+		t.Helper()
+		sum, err := e.practice().Summary(ctx, "me")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range sum.WeakTopics {
+			topics = append(topics, w.ID)
+		}
+		n := 2
+		a := e.run(t, quiz.CreateRequest{Mode: quiz.ModeMixed, Subjects: []string{"databases"}, Count: &n, WeakBias: true}, nil)
+		for _, q := range a.Questions {
+			if q.TopicID == "t-db" {
+				fromOld++
+			}
+		}
+		return topics, fromOld
+	}
+
+	seed("good", "bad1", "bad2")
+	for range 5 {
+		e.run(t, quiz.CreateRequest{Mode: quiz.ModeTopic, TopicID: "t-db"}, map[string]string{"good": "a", "bad1": "b", "bad2": "b"})
+	}
+	if topics, n := weak(); !slices.Equal(topics, []string{"t-db"}) || n != 1 { // 5 верных из 15
+		t.Fatalf("тема слабая: по карте %v, в тесте из неё %d", topics, n)
+	}
+	seed("good") // bad1 и bad2 пропали из seed и помечены retired_at: остаётся 5 верных из 5
+	if topics, n := weak(); len(topics) != 0 || n != 0 {
+		t.Fatalf("после вывода вопросов тема не слабая: по карте %v, в тесте из неё %d", topics, n)
 	}
 }

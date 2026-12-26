@@ -258,5 +258,12 @@ func TestModesContinueActive(t *testing.T) {
 		if err != nil || created || b.ID != a.ID || !slices.EqualFunc(a.Questions, b.Questions, func(x, y quiz.Question) bool { return x.ID == y.ID }) {
 			t.Errorf("%s: %v, created=%v", mode, err, created)
 		}
+		// тест завершён — следующий запрос начинает новый
+		if _, err := svc.Finish(context.Background(), "me", a.ID); err != nil {
+			t.Fatal(err)
+		}
+		if c, created, err := svc.Create(context.Background(), "me", quiz.CreateRequest{Mode: mode, Count: num(3)}); err != nil || !created || c.ID == a.ID || len(c.Questions) != 3 {
+			t.Errorf("%s после завершения: %v, created=%v, вопросов %d", mode, err, created, len(c.Questions))
+		}
 	}
 }

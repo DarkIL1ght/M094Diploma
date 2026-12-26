@@ -71,7 +71,7 @@ func (h *Tests) create(w http.ResponseWriter, r *http.Request) {
 	if created {
 		status = http.StatusCreated
 	}
-	respond.JSON(w, status, newAttemptJSON(a))
+	respond.JSON(w, status, createdAttemptJSON{attemptJSON: newAttemptJSON(a), Resumed: !created})
 }
 
 // get: GET /api/tests/{attemptId}.
@@ -201,6 +201,13 @@ type attemptJSON struct {
 	StartedAt time.Time           `json:"started_at"`
 	Questions []questionJSON      `json:"questions"`
 	Answers   map[string][]string `json:"answers"`
+}
+
+// createdAttemptJSON — ответ POST /api/tests. Resumed — отдан незавершённый тест, настройки запроса не применены:
+// по коду 200/201 это тоже видно, но клиент (web/api.js) получает только тело.
+type createdAttemptJSON struct {
+	attemptJSON
+	Resumed bool `json:"resumed"`
 }
 
 func newAttemptJSON(a quiz.Attempt) attemptJSON {

@@ -57,7 +57,8 @@ func (a Answers) Accuracy() *float64 {
 	return &v
 }
 
-// Weak — слабая тема («дыра»): ответов достаточно, а точность ниже WeakThreshold.
+// Weak — слабая тема («дыра»): ответов достаточно, а точность ниже WeakThreshold. Правило одно для списка тем, «карты дыр»
+// и weak_bias смешанного теста; ответы везде берутся только по действующим вопросам.
 func (a Answers) Weak() bool {
 	acc := a.Accuracy()
 	return acc != nil && *acc < WeakThreshold

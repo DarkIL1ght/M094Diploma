@@ -54,14 +54,16 @@ func TestMistakesGrouped(t *testing.T) {
 	}
 	d1, a1, a2, a3, e1 := m("d1", "databases", "sql", "SQL"), m("a1", "algorithms", "sort", "Сортировки"),
 		m("a2", "algorithms", "sort", "Сортировки"), m("a3", "algorithms", "graphs", "Графы"), m("e1", "english", "", "")
-	got, err := practice.New(topics(), mistakes{list: []practice.Mistake{d1, a1, a2, a3, e1}}).Mistakes(context.Background(), "me")
+	d2 := m("d2", "databases", "", "") // тоже без темы, но в другом предмете
+	got, err := practice.New(topics(), mistakes{list: []practice.Mistake{d1, a1, a2, a3, e1, d2}}).Mistakes(context.Background(), "me")
 	// предметы — в порядке КТ, темы и вопросы — в порядке хранилища
-	want := practice.MistakeList{Total: 5, Groups: []practice.MistakeGroup{
+	want := practice.MistakeList{Total: 6, Groups: []practice.MistakeGroup{
 		{Subject: "english", Topics: []practice.MistakeTopic{{ID: "", Title: "Без темы", Questions: []practice.Mistake{e1}}}},
 		{Subject: "algorithms", Topics: []practice.MistakeTopic{
 			{ID: "sort", Title: "Сортировки", Questions: []practice.Mistake{a1, a2}},
 			{ID: "graphs", Title: "Графы", Questions: []practice.Mistake{a3}}}},
-		{Subject: "databases", Topics: []practice.MistakeTopic{{ID: "sql", Title: "SQL", Questions: []practice.Mistake{d1}}}},
+		{Subject: "databases", Topics: []practice.MistakeTopic{{ID: "sql", Title: "SQL", Questions: []practice.Mistake{d1}},
+			{ID: "", Title: "Без темы", Questions: []practice.Mistake{d2}}}},
 	}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("ошибки: %+v, %v", got, err)
