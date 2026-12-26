@@ -1635,6 +1635,14 @@ components:
         text_md: {type: string}
         code: {type: object, nullable: true, allOf: [{$ref: '#/components/schemas/CodeSnippet'}]}
         shared_material: {type: object, nullable: true, allOf: [{$ref: '#/components/schemas/SharedMaterial'}]}
+        listen:
+          type: object
+          nullable: true
+          description: "Только у вопросов на аудирование (английский). Текст озвучивает браузер (Web Speech API); в тестах прослушиваний сколько угодно, лимит — только в пробном КТ"
+          required: [text, lang]
+          properties:
+            text: {type: string}
+            lang: {type: string, example: en-GB}
         options:
           type: array
           minItems: 2
