@@ -403,6 +403,78 @@ func TestQuizRetiredQuestion(t *testing.T) {
 	}
 }
 
+// Вопрос, выведенный из оборота между подбором и сохранением теста, в тест не попадает; если выбыли все — теста нет.
+func TestQuizCreateSkipsRetiredQuestion(t *testing.T) {
+	e := newQuizEnv(t)
+	ctx := context.Background()
+	store := postgres.NewQuizStore(e.pool)
+	retire := func(exts ...string) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, `update questions set retired_at = now() where ext_id = any($1)`, exts); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	retire("q2")
+	id, created, err := store.Create(ctx, "me", quiz.NewAttempt{
+		Mode: quiz.ModeTopic, TopicID: "t-db", Title: "Тест", QuestionIDs: []string{"q1", "q2", "q3"}, StartedAt: time.Now(),
+	})
+	if err != nil || !created {
+		t.Fatalf("создание: %v, created=%v", err, created)
+	}
+	a, err := store.Attempt(ctx, "me", id)
+	if err != nil || !slices.Equal(ids(a.Questions), []string{"q1", "q3"}) {
+		t.Fatalf("в тесте только действующие: %v, %v", ids(a.Questions), err)
+	}
+
+	// все вопросы выбыли: пустой тест не сохраняется и не мешает начать следующий
+	retire("q1", "q3")
+	if _, err := e.svc.Finish(ctx, "me", id); err != nil {
+		t.Fatal(err)
+	}
+	_, created, err = store.Create(ctx, "me", quiz.NewAttempt{
+		Mode: quiz.ModeTopic, TopicID: "t-db", Title: "Тест", QuestionIDs: []string{"q1", "q2", "q3"}, StartedAt: time.Now(),
+	})
+	if !errors.Is(err, quiz.ErrNoQuestions) || created {
+		t.Fatalf("все вопросы выбыли: %v, created=%v", err, created)
+	}
+	if active, err := store.ActiveID(ctx, "me", quiz.ModeTopic, "t-db"); err != nil || active != "" {
+		t.Fatalf("пустой тест не должен остаться: %q, %v", active, err)
+	}
+}
+
+// AnswerTarget: чужой и несуществующий тест — ErrNotFound; завершённый — ErrFinished раньше проверки вопроса.
+func TestQuizAnswerTarget(t *testing.T) {
+	e := newQuizEnv(t)
+	ctx := context.Background()
+	store := postgres.NewQuizStore(e.pool)
+	a := e.start(t, "t-db")
+
+	tg, err := store.AnswerTarget(ctx, "me", a.ID, "q4")
+	if err != nil || tg.Kind != "multiple" || !slices.Equal(tg.OptionIDs, []string{"a", "b", "c"}) {
+		t.Fatalf("q4: %+v, %v", tg, err)
+	}
+	for name, c := range map[string][3]string{
+		"чужой тест":         {"other", a.ID, "q1"},
+		"не uuid":            {"me", "test-1", "q1"},
+		"вопрос не из теста": {"me", a.ID, "q-en"},
+		"нет такого вопроса": {"me", a.ID, "q-nope"},
+	} {
+		if _, err := store.AnswerTarget(ctx, c[0], c[1], c[2]); !errors.Is(err, quiz.ErrNotFound) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+
+	if _, err := e.svc.Finish(ctx, "me", a.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"q1", "q-en"} {
+		if _, err := store.AnswerTarget(ctx, "me", a.ID, q); !errors.Is(err, quiz.ErrFinished) {
+			t.Errorf("завершённый тест, %s: %v", q, err)
+		}
+	}
+}
+
 // Подбор: сначала вопросы, на которые реже отвечали; в тесте не больше TopicTestSize.
 func TestQuizPrefersUnansweredQuestions(t *testing.T) {
 	e := newQuizEnv(t)

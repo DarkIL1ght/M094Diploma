@@ -90,6 +90,12 @@ type NewAttempt struct {
 	StartedAt            time.Time
 }
 
+// AnswerTarget — вопрос теста, на который отвечают: вид и ext_id вариантов (для проверки ответа).
+type AnswerTarget struct {
+	Kind      string
+	OptionIDs []string
+}
+
 // Result — итог теста. XP, уровень и достижения — B-09/B-10, пока XP = 0.
 type Result struct {
 	AttemptID     string
@@ -136,6 +142,9 @@ type Store interface {
 	// ActiveID — незавершённый тест режима и темы; "" — такого нет.
 	ActiveID(ctx context.Context, sessionID, mode, topicID string) (string, error)
 	Attempt(ctx context.Context, sessionID, attemptID string) (Attempt, error)
+	// AnswerTarget — вид и варианты одного вопроса теста, без чтения всего теста. ErrNotFound — нет теста или вопроса
+	// в нём, ErrFinished — тест завершён (проверяется раньше вопроса).
+	AnswerTarget(ctx context.Context, sessionID, attemptID, questionID string) (AnswerTarget, error)
 	// SaveAnswer заменяет ответ на вопрос (пустой selected — ответа нет). ErrNotFound — нет теста или вопроса в нём,
 	// ErrFinished — тест завершён.
 	SaveAnswer(ctx context.Context, sessionID, attemptID, questionID string, selected []string) error
@@ -268,23 +277,15 @@ func (s *Service) Answer(ctx context.Context, sessionID, attemptID, questionID s
 	if len(selected) > MaxSelected {
 		return invalid("Слишком много вариантов")
 	}
-	a, err := s.store.Attempt(ctx, sessionID, attemptID)
+	t, err := s.store.AnswerTarget(ctx, sessionID, attemptID, questionID)
 	if err != nil {
 		return err
 	}
-	if a.Status == Finished {
-		return ErrFinished
-	}
-	i := slices.IndexFunc(a.Questions, func(q Question) bool { return q.ID == questionID })
-	if i < 0 {
-		return ErrNotFound
-	}
-	q := a.Questions[i]
-	if q.Kind == "single" && len(selected) > 1 {
+	if t.Kind == "single" && len(selected) > 1 {
 		return invalid("В этом вопросе один ответ")
 	}
 	for k, id := range selected {
-		if !slices.ContainsFunc(q.Options, func(o Option) bool { return o.ID == id }) {
+		if !slices.Contains(t.OptionIDs, id) {
 			return invalid("Нет такого варианта ответа")
 		}
 		if slices.Contains(selected[:k], id) {

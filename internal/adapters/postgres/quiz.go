@@ -84,15 +84,22 @@ func (s *QuizStore) Create(ctx context.Context, sessionID string, a quiz.NewAtte
 			return err
 		}
 		created = true
-		_, err = tx.Exec(ctx, `
+		// вопрос могли вывести из оборота между подбором и вставкой — в новый тест он не попадает
+		tag, err := tx.Exec(ctx, `
 			insert into test_questions (attempt_id, position, question_id)
 			select $1::uuid, k.pos, q.id
 			from unnest($2::text[]) with ordinality as k(ext_id, pos)
-			join questions q on q.ext_id = k.ext_id`, id, a.QuestionIDs)
+			join questions q on q.ext_id = k.ext_id and q.retired_at is null`, id, a.QuestionIDs)
+		if err == nil && tag.RowsAffected() == 0 {
+			return quiz.ErrNoQuestions // пустой тест не сохраняем: откат вместе со строкой test_attempts
+		}
 		return err
 	})
-	if err != nil || created {
-		return id, created, err
+	if err != nil {
+		return "", false, err
+	}
+	if created {
+		return id, true, nil
 	}
 	// тест создали одновременно с нами — отдаём его
 	id, err = s.ActiveID(ctx, sessionID, a.Mode, a.TopicID)
@@ -133,8 +140,11 @@ func header(ctx context.Context, db pgx.Tx, sessionID, attemptID string) (quiz.A
 	if isNoRows(err) {
 		return a, quiz.ErrNotFound
 	}
+	if err != nil {
+		return a, err
+	}
 	a.StartedAt = a.StartedAt.UTC()
-	return a, err
+	return a, nil
 }
 
 // options дописывает к вопросам варианты по порядку; correct — ещё и верные варианты по вопросу.
@@ -203,6 +213,38 @@ func (s *QuizStore) Attempt(ctx context.Context, sessionID, attemptID string) (q
 		return err
 	})
 	return a, err
+}
+
+// AnswerTarget читает статус теста и один вопрос с вариантами одним запросом, без остальных вопросов теста.
+func (s *QuizStore) AnswerTarget(ctx context.Context, sessionID, attemptID, questionID string) (quiz.AnswerTarget, error) {
+	var t quiz.AnswerTarget
+	if !uuidRe.MatchString(attemptID) {
+		return t, quiz.ErrNotFound
+	}
+	var status string
+	var kind *string // null — такого вопроса в тесте нет
+	err := s.pool.QueryRow(ctx, `
+		select a.status, q.kind, coalesce(array_agg(o.ext_id order by o.position) filter (where o.ext_id is not null), '{}')
+		from test_attempts a
+		left join (test_questions tq join questions q on q.id = tq.question_id and q.ext_id = $3)
+		       on tq.attempt_id = a.id
+		left join question_options o on o.question_id = q.id
+		where a.id = $1 and a.session_id = $2
+		group by a.status, q.kind`, attemptID, sessionID, questionID).Scan(&status, &kind, &t.OptionIDs)
+	if isNoRows(err) {
+		return t, quiz.ErrNotFound
+	}
+	if err != nil {
+		return t, err
+	}
+	if status != quiz.Active {
+		return quiz.AnswerTarget{}, quiz.ErrFinished
+	}
+	if kind == nil {
+		return quiz.AnswerTarget{}, quiz.ErrNotFound
+	}
+	t.Kind = *kind
+	return t, nil
 }
 
 func (s *QuizStore) SaveAnswer(ctx context.Context, sessionID, attemptID, questionID string, selected []string) error {

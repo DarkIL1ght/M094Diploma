@@ -151,6 +151,28 @@ func (s *Store) Attempt(_ context.Context, sessionID, attemptID string) (quiz.At
 	return out, nil
 }
 
+func (s *Store) AnswerTarget(_ context.Context, sessionID, attemptID, questionID string) (quiz.AnswerTarget, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, err := s.find(sessionID, attemptID)
+	if err != nil {
+		return quiz.AnswerTarget{}, err
+	}
+	if a.result != nil {
+		return quiz.AnswerTarget{}, quiz.ErrFinished
+	}
+	i := slices.IndexFunc(a.Questions, func(q quiz.Question) bool { return q.ID == questionID })
+	if i < 0 {
+		return quiz.AnswerTarget{}, quiz.ErrNotFound
+	}
+	q := a.Questions[i]
+	t := quiz.AnswerTarget{Kind: q.Kind}
+	for _, o := range q.Options {
+		t.OptionIDs = append(t.OptionIDs, o.ID)
+	}
+	return t, nil
+}
+
 func (s *Store) SaveAnswer(_ context.Context, sessionID, attemptID, questionID string, selected []string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
