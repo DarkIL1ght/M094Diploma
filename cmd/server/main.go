@@ -17,9 +17,12 @@ import (
 	"syscall"
 	"time"
 
+	examfile "github.com/DarkIL1ght/M094Diploma/content"
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi"
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/memstore"
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/postgres"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/kt"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/practice"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/session"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
@@ -87,8 +90,10 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 
 	// Хранилище: Postgres, если задан DATABASE_URL, иначе память процесса (make run, тесты, CI без базы).
 	var store session.Store
-	var studySvc *study.Service // «Учёба» и тесты читают контент из базы: без неё маршрутов нет
+	var studySvc *study.Service // «Учёба», тесты, практика и КТ читают контент из базы: без неё маршрутов нет
 	var quizSvc *quiz.Service
+	var practiceSvc *practice.Service
+	var ktSvc *kt.Service
 	if cfg.DatabaseURL != "" {
 		pool, err := postgres.Open(ctx, cfg.DatabaseURL)
 		if err != nil {
@@ -101,11 +106,19 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 			return 1
 		}
 		store = postgres.NewSessionStore(pool)
-		studySvc = study.New(postgres.NewStudyStore(pool), study.NoRewards{}) // XP — с геймификацией (B-09)
-		quizSvc = quiz.New(postgres.NewQuizStore(pool))
+		studyStore, quizStore := postgres.NewStudyStore(pool), postgres.NewQuizStore(pool)
+		studySvc = study.New(studyStore, study.NoRewards{}) // XP — с геймификацией (B-09)
+		quizSvc = quiz.New(quizStore)
+		practiceSvc = practice.New(studyStore, quizStore)
+		examConfig, err := kt.ParseConfig(examfile.ExamConfig)
+		if err != nil {
+			log.Error("сервер не запущен", "error", err)
+			return 1
+		}
+		ktSvc = kt.New(postgres.NewKTStore(pool), examConfig)
 	} else {
 		log.Warn("DATABASE_URL не задан: сессии хранятся в памяти процесса и пропадут после перезапуска, " +
-			"учебного контента нет (маршруты /api/subjects, /api/topics, /api/sections, /api/search, /api/tests отвечают 404)")
+			"учебного контента нет (маршруты /api/subjects, /api/topics, /api/sections, /api/search, /api/tests, /api/practice, /api/kt отвечают 404)")
 		store = memstore.New()
 	}
 
@@ -126,7 +139,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		}
 	})
 
-	srv := httpapi.NewServer(httpapi.NewRouter(log, httpapi.Deps{Sessions: sessions, Study: studySvc, Quiz: quizSvc, TrustProxy: cfg.TrustProxy}))
+	srv := httpapi.NewServer(httpapi.NewRouter(log, httpapi.Deps{Sessions: sessions, Study: studySvc, Quiz: quizSvc, Practice: practiceSvc, KT: ktSvc, TrustProxy: cfg.TrustProxy}))
 	if err := httpapi.Serve(ctx, srv, ln, cfg.ShutdownTimeout, log); err != nil {
 		log.Error("сервер остановился с ошибкой", "error", err)
 		return 1

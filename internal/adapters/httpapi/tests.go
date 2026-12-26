@@ -17,7 +17,14 @@ const (
 	maxAnswerBody     = 4 << 10 // AnswerBody: до восьми идентификаторов вариантов
 )
 
-// Tests — HTTP-слой тестов (B-06). Все маршруты — для сессии.
+// noQuestions — сообщение 409 no_questions по режиму теста.
+var noQuestions = map[string]string{
+	quiz.ModeTopic:    "В теме пока нет вопросов",
+	quiz.ModeMistakes: "Ошибок нет",
+	quiz.ModeMixed:    "В выбранных предметах пока нет вопросов",
+}
+
+// Tests — HTTP-слой тестов (B-06, режимы практики — B-07). Все маршруты — для сессии.
 type Tests struct {
 	svc *quiz.Service
 	log *slog.Logger
@@ -40,14 +47,22 @@ func (h *Tests) Routes(mux *http.ServeMux, require func(http.Handler) http.Handl
 // create: POST /api/tests.
 func (h *Tests) create(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Mode    string `json:"mode"`
-		TopicID string `json:"topic_id"`
+		Mode     string   `json:"mode"`
+		TopicID  string   `json:"topic_id"`
+		Subjects []string `json:"subjects"`
+		Count    *int     `json:"count"`
+		WeakBias bool     `json:"weak_bias"`
 	}
 	if !decodeBody(w, r, maxTestCreateBody, &body, "Ожидается JSON с полем mode") {
 		return
 	}
 	sess, _ := SessionFrom(r.Context())
-	a, created, err := h.svc.Create(r.Context(), sess.ID, quiz.CreateRequest{Mode: body.Mode, TopicID: body.TopicID})
+	a, created, err := h.svc.Create(r.Context(), sess.ID, quiz.CreateRequest{Mode: body.Mode, TopicID: body.TopicID,
+		Subjects: body.Subjects, Count: body.Count, WeakBias: body.WeakBias})
+	if errors.Is(err, quiz.ErrNoQuestions) {
+		respond.Err(w, http.StatusConflict, "no_questions", noQuestions[body.Mode])
+		return
+	}
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -56,7 +71,7 @@ func (h *Tests) create(w http.ResponseWriter, r *http.Request) {
 	if created {
 		status = http.StatusCreated
 	}
-	respond.JSON(w, status, newAttemptJSON(a))
+	respond.JSON(w, status, createdAttemptJSON{attemptJSON: newAttemptJSON(a), Resumed: !created})
 }
 
 // get: GET /api/tests/{attemptId}.
@@ -108,13 +123,8 @@ func (h *Tests) finish(w http.ResponseWriter, r *http.Request) {
 
 // review: GET /api/tests/{attemptId}/review?only_mistakes=….
 func (h *Tests) review(w http.ResponseWriter, r *http.Request) {
-	only := false
-	switch r.URL.Query().Get("only_mistakes") {
-	case "", "false":
-	case "true":
-		only = true
-	default:
-		respond.Err(w, http.StatusBadRequest, "bad_request", "only_mistakes — true или false")
+	only, ok := onlyMistakes(w, r)
+	if !ok {
 		return
 	}
 	sess, _ := SessionFrom(r.Context())
@@ -137,17 +147,25 @@ func (h *Tests) review(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, out)
 }
 
+// onlyMistakes читает параметр only_mistakes; если он неверный, отвечает 400 и возвращает ok = false.
+func onlyMistakes(w http.ResponseWriter, r *http.Request) (only, ok bool) {
+	switch r.URL.Query().Get("only_mistakes") {
+	case "", "false":
+		return false, true
+	case "true":
+		return true, true
+	}
+	respond.Err(w, http.StatusBadRequest, "bad_request", "only_mistakes — true или false")
+	return false, false
+}
+
 func (h *Tests) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var bad *quiz.InvalidError
 	switch {
 	case errors.As(err, &bad):
 		respond.Err(w, http.StatusBadRequest, "bad_request", bad.Message)
-	case errors.Is(err, quiz.ErrUnsupportedMode):
-		respond.Err(w, http.StatusBadRequest, "bad_request", "Этот режим пока недоступен: работает тест по теме")
 	case errors.Is(err, quiz.ErrNotFound):
 		respond.Err(w, http.StatusNotFound, "not_found", "Не найдено")
-	case errors.Is(err, quiz.ErrNoQuestions):
-		respond.Err(w, http.StatusConflict, "no_questions", "В теме пока нет вопросов")
 	case errors.Is(err, quiz.ErrFinished):
 		respond.Err(w, http.StatusConflict, "attempt_finished", "Тест уже завершён")
 	case errors.Is(err, quiz.ErrNotFinished):
@@ -190,6 +208,13 @@ type attemptJSON struct {
 	StartedAt time.Time           `json:"started_at"`
 	Questions []questionJSON      `json:"questions"`
 	Answers   map[string][]string `json:"answers"`
+}
+
+// createdAttemptJSON — ответ POST /api/tests. Resumed — отдан незавершённый тест, настройки запроса не применены:
+// по коду 200/201 это тоже видно, но клиент (web/api.js) получает только тело.
+type createdAttemptJSON struct {
+	attemptJSON
+	Resumed bool `json:"resumed"`
 }
 
 func newAttemptJSON(a quiz.Attempt) attemptJSON {

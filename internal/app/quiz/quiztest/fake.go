@@ -33,7 +33,8 @@ type attempt struct {
 	graded             map[string]bool
 }
 
-type progress struct{ answered, correct, streak int }
+// at — номер последнего ответа на вопрос: чем меньше, тем давнее.
+type progress struct{ answered, correct, streak, at int }
 
 // Store — темы и тесты в памяти. Err, если задан, возвращает каждый метод.
 type Store struct {
@@ -43,6 +44,7 @@ type Store struct {
 	mu       sync.Mutex
 	attempts []*attempt
 	progress map[string]map[string]progress // сессия → вопрос → счётчики
+	answers  int                            // сколько ответов учтено: источник progress.at
 }
 
 var _ quiz.Store = (*Store)(nil)
@@ -87,8 +89,50 @@ func (s *Store) Candidates(_ context.Context, sessionID, topicID string) ([]quiz
 	t, _ := s.topic(topicID)
 	out := make([]quiz.Candidate, len(t.Questions))
 	for i, q := range t.Questions {
-		out[i] = quiz.Candidate{ID: q.ID, SharedID: q.SharedID, Answered: s.progress[sessionID][q.ID].answered}
+		out[i] = s.candidate(sessionID, q)
 	}
+	return out, nil
+}
+
+func (s *Store) candidate(sessionID string, q Question) quiz.Candidate {
+	p := s.progress[sessionID][q.ID]
+	return quiz.Candidate{ID: q.ID, SharedID: q.SharedID, Subject: q.Subject, TopicID: q.TopicID, Kind: q.Kind, Answered: p.answered, Correct: p.correct}
+}
+
+func (s *Store) SubjectCandidates(_ context.Context, sessionID string, subjects []string) ([]quiz.Candidate, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Err != nil {
+		return nil, s.Err
+	}
+	var out []quiz.Candidate
+	for _, t := range s.Topics {
+		for _, q := range t.Questions {
+			if slices.Contains(subjects, q.Subject) {
+				out = append(out, s.candidate(sessionID, q))
+			}
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) MistakeCandidates(_ context.Context, sessionID string) ([]quiz.Candidate, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Err != nil {
+		return nil, s.Err
+	}
+	var out []quiz.Candidate
+	for _, t := range s.Topics {
+		for _, q := range t.Questions {
+			if p := s.progress[sessionID][q.ID]; quiz.InMistakes(p.answered, p.correct, p.streak) {
+				out = append(out, s.candidate(sessionID, q))
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b quiz.Candidate) int {
+		return s.progress[sessionID][a.ID].at - s.progress[sessionID][b.ID].at
+	})
 	return out, nil
 }
 
@@ -224,7 +268,8 @@ func (s *Store) Finish(_ context.Context, sessionID, attemptID string, now time.
 			continue
 		}
 		old := s.progress[sessionID][q.ID]
-		p := progress{answered: old.answered + 1, correct: old.correct, streak: 0}
+		s.answers++
+		p := progress{answered: old.answered + 1, correct: old.correct, streak: 0, at: s.answers}
 		if ok {
 			p.correct++
 			p.streak = old.streak + 1
