@@ -305,3 +305,15 @@ func TestTestsRoutesNeedQuizService(t *testing.T) {
 		t.Fatalf("%v", v)
 	}
 }
+
+// Сообщение есть для любого режима: пустой текст пользователь увидел бы как пустую ошибку.
+func TestNoQuestionsMessage(t *testing.T) {
+	for mode, want := range map[string]string{
+		quiz.ModeTopic: "В теме пока нет вопросов", quiz.ModeMistakes: "Ошибок нет",
+		quiz.ModeMixed: "В выбранных предметах пока нет вопросов", "exam": "Нет подходящих вопросов",
+	} {
+		if got := noQuestionsMessage(mode); got != want {
+			t.Errorf("%s: %q, ожидалось %q", mode, got, want)
+		}
+	}
+}

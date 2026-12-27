@@ -265,14 +265,17 @@ func (r CreateRequest) normalize() (CreateRequest, error) {
 		n = min(n, MaxMistakes)
 		return CreateRequest{Mode: r.Mode, Count: &n}, nil
 	}
-	subjects := r.Subjects
-	if len(subjects) == 0 {
-		subjects = content.Subjects
-	}
-	for _, id := range subjects {
+	var subjects []string
+	for _, id := range r.Subjects {
 		if !slices.Contains(content.Subjects, id) {
 			return r, invalid("Нет такого предмета")
 		}
+		if !slices.Contains(subjects, id) {
+			subjects = append(subjects, id)
+		}
+	}
+	if len(subjects) == 0 {
+		subjects = content.Subjects
 	}
 	return CreateRequest{Mode: r.Mode, Subjects: subjects, Count: &n, WeakBias: r.WeakBias}, nil
 }

@@ -24,6 +24,14 @@ var noQuestions = map[string]string{
 	quiz.ModeMixed:    "В выбранных предметах пока нет вопросов",
 }
 
+// noQuestionsMessage — сообщение 409 no_questions; у незнакомого режима — общее.
+func noQuestionsMessage(mode string) string {
+	if msg, ok := noQuestions[mode]; ok {
+		return msg
+	}
+	return "Нет подходящих вопросов"
+}
+
 // Tests — HTTP-слой тестов (B-06, режимы практики — B-07). Все маршруты — для сессии.
 type Tests struct {
 	svc *quiz.Service
@@ -60,7 +68,7 @@ func (h *Tests) create(w http.ResponseWriter, r *http.Request) {
 	a, created, err := h.svc.Create(r.Context(), sess.ID, quiz.CreateRequest{Mode: body.Mode, TopicID: body.TopicID,
 		Subjects: body.Subjects, Count: body.Count, WeakBias: body.WeakBias})
 	if errors.Is(err, quiz.ErrNoQuestions) {
-		respond.Err(w, http.StatusConflict, "no_questions", noQuestions[body.Mode])
+		respond.Err(w, http.StatusConflict, "no_questions", noQuestionsMessage(body.Mode))
 		return
 	}
 	if err != nil {

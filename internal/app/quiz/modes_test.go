@@ -267,3 +267,26 @@ func TestModesContinueActive(t *testing.T) {
 		}
 	}
 }
+
+// subjectsStore запоминает, по каким предметам сервис подбирал вопросы.
+type subjectsStore struct {
+	*quiztest.Store
+	subjects []string
+}
+
+func (s *subjectsStore) SubjectCandidates(ctx context.Context, sessionID string, subjects []string) ([]quiz.Candidate, error) {
+	s.subjects = subjects
+	return s.Store.SubjectCandidates(ctx, sessionID, subjects)
+}
+
+func TestMixedRemovesDuplicateSubjects(t *testing.T) {
+	st := &subjectsStore{Store: quiztest.New(topicOf("databases", "t", 3), topicOf("tgo", "g", 3))}
+	req := quiz.CreateRequest{Mode: quiz.ModeMixed, Subjects: []string{"tgo", "databases", "tgo", "databases"}}
+	start(t, quiz.New(st), req)
+	if !slices.Equal(st.subjects, []string{"tgo", "databases"}) {
+		t.Fatalf("предметы: %v", st.subjects)
+	}
+	if len(req.Subjects) != 4 || req.Subjects[2] != "tgo" {
+		t.Fatalf("запрос изменён: %v", req.Subjects)
+	}
+}
