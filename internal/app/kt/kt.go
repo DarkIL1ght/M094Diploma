@@ -81,18 +81,21 @@ type Answer struct {
 	Flagged  *bool
 }
 
-// ListItem — попытка в истории.
+// ListItem — попытка в истории. Partial заполняет сервис.
 type ListItem struct {
 	Attempt
 	Answered, Tasks int
+	Partial         bool
 }
 
-// NewAttempt — что сохранить при начале попытки.
+// NewAttempt — что сохранить при начале попытки. MaxPoints — максимум за QuestionIDs, BlockPoints — баллы за задание
+// по блокам: по ним хранилище пересчитывает максимум, если часть вопросов пропущена.
 type NewAttempt struct {
 	Track                 string
 	QuestionIDs           []string // в порядке показа
 	StartedAt, DeadlineAt time.Time
 	MaxPoints             int
+	BlockPoints           map[string]int
 }
 
 // Answered — ответ на задание для проверки.
@@ -112,10 +115,11 @@ type Outcome struct {
 // Grade проверяет ответы попытки направления track.
 type Grade func(track string, tasks []Answered) Outcome
 
-// Scores — набранные баллы завершённой попытки, ByBlock — по блокам. Previous — сумма в предыдущей завершённой попытке направления.
+// Scores — набранные баллы завершённой попытки: ByBlock — баллы по блокам, Tasks — сколько в блоках заданий. Previous — сумма в предыдущей завершённой попытке направления.
 type Scores struct {
 	Attempt
 	ByBlock  map[string]int
+	Tasks    map[string]int
 	Previous *int
 }
 
@@ -139,7 +143,8 @@ type Store interface {
 	// Active — незавершённая попытка сессии и её срок; "" — такой нет.
 	Active(ctx context.Context, sessionID string) (id string, deadline time.Time, err error)
 	// Create начинает попытку. Если незавершённая уже есть, новая не создаётся: возвращается id той, created = false.
-	// Вопросы, выведенные из оборота после подбора, пропускаются; не осталось ни одного — ErrNoQuestions.
+	// Вопросы, выведенные из оборота после подбора, пропускаются, и максимум баллов считается без них; не осталось
+	// ни одного — ErrNoQuestions.
 	Create(ctx context.Context, sessionID string, a NewAttempt) (id string, created bool, err error)
 	Attempt(ctx context.Context, sessionID, attemptID string) (Attempt, []TaskState, error)
 	List(ctx context.Context, sessionID string) ([]ListItem, error)
@@ -168,12 +173,14 @@ type Service struct {
 // New создаёт сервис.
 func New(store Store, cfg Config) *Service { return &Service{store: store, cfg: cfg, now: time.Now} }
 
-// State — попытка с сеткой заданий и временем сервера в момент ответа.
+// State — попытка с сеткой заданий и временем сервера в момент ответа. Partial — вариант неполный: вопросов хватило
+// не на все задания формата.
 type State struct {
 	Attempt
 	Tasks      []TaskState
 	ServerTime time.Time
 	Remaining  int
+	Partial    bool
 }
 
 // TaskView — задание с правилами блока.
@@ -183,18 +190,20 @@ type TaskView struct {
 	PlaysLeft, MaxPlays int
 }
 
-// BlockResult — баллы блока против порога.
+// BlockResult — баллы блока против порога. Max — за задания, которые были в варианте; Partial — их меньше, чем в
+// формате. Порог при этом прежний, поэтому в очень коротком блоке он может быть выше Max.
 type BlockResult struct {
 	ID, Title             string
 	Score, Max, Threshold int
-	Passed                bool
+	Passed, Partial       bool
 }
 
-// Result — итог попытки. XP — B-09, пока 0.
+// Result — итог попытки. Partial — неполон хотя бы один блок. XP — B-09, пока 0.
 type Result struct {
 	Scores
 	PassPoints int
 	Blocks     []BlockResult
+	Partial    bool
 	XPAwarded  int
 }
 
@@ -234,13 +243,13 @@ func (s *Service) Start(ctx context.Context, sessionID, track string) (State, er
 	if err != nil {
 		return State{}, err
 	}
-	ids := s.cfg.variant(t, cands)
+	ids, maxPoints := s.cfg.variant(t, cands)
 	if len(ids) == 0 {
 		return State{}, ErrNoQuestions
 	}
 	now := s.now().UTC().Truncate(time.Microsecond) // точность timestamptz
 	id, created, err := s.store.Create(ctx, sessionID, NewAttempt{Track: track, QuestionIDs: ids, StartedAt: now,
-		DeadlineAt: now.Add(time.Duration(t.Minutes) * time.Minute), MaxPoints: t.MaxPoints})
+		DeadlineAt: now.Add(time.Duration(t.Minutes) * time.Minute), MaxPoints: maxPoints, BlockPoints: s.cfg.blockPoints(t)})
 	if err != nil {
 		return State{}, err
 	}
@@ -261,8 +270,13 @@ func (s *Service) Get(ctx context.Context, sessionID, attemptID string) (State, 
 func (s *Service) state(ctx context.Context, sessionID, attemptID string) (State, error) {
 	a, tasks, err := s.store.Attempt(ctx, sessionID, attemptID)
 	now := s.now()
-	return State{Attempt: a, Tasks: tasks, ServerTime: now, Remaining: a.Remaining(now)}, err
+	return State{Attempt: a, Tasks: tasks, ServerTime: now, Remaining: a.Remaining(now),
+		Partial: s.partial(a.Track, len(tasks))}, err
 }
+
+// partial — в варианте направления меньше заданий, чем в формате. Больше нормы в блок не попадает, поэтому это то же,
+// что неполный блок.
+func (s *Service) partial(track string, tasks int) bool { return tasks < s.cfg.Tracks[track].Tasks }
 
 // List — история попыток от новых к старым и время сервера, от которого считать остаток идущей.
 func (s *Service) List(ctx context.Context, sessionID string) ([]ListItem, time.Time, error) {
@@ -271,6 +285,9 @@ func (s *Service) List(ctx context.Context, sessionID string) ([]ListItem, time.
 		return nil, now, err
 	}
 	items, err := s.store.List(ctx, sessionID)
+	for i := range items {
+		items[i].Partial = s.partial(items[i].Track, items[i].Tasks)
+	}
 	return items, now, err
 }
 
@@ -349,9 +366,10 @@ func (s *Service) result(ctx context.Context, sessionID, attemptID string) (Resu
 	t := s.cfg.Tracks[sc.Track]
 	res := Result{Scores: sc, PassPoints: t.Pass}
 	for _, id := range t.Blocks {
-		b, score := s.cfg.Blocks[id], sc.ByBlock[id]
-		res.Blocks = append(res.Blocks, BlockResult{ID: id, Title: b.Title, Score: score, Max: b.Tasks * b.PointsPerTask,
-			Threshold: b.Threshold, Passed: score >= b.Threshold})
+		b, score, tasks := s.cfg.Blocks[id], sc.ByBlock[id], sc.Tasks[id]
+		res.Partial = res.Partial || tasks < b.Tasks
+		res.Blocks = append(res.Blocks, BlockResult{ID: id, Title: b.Title, Score: score, Max: tasks * b.PointsPerTask,
+			Threshold: b.Threshold, Passed: score >= b.Threshold, Partial: tasks < b.Tasks})
 	}
 	return res, nil
 }

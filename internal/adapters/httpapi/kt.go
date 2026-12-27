@@ -56,7 +56,7 @@ func (h *KT) list(w http.ResponseWriter, r *http.Request) {
 	items := make([]ktListItemJSON, len(attempts))
 	for i, a := range attempts {
 		it := ktListItemJSON{ID: a.ID, Track: a.Track, Status: a.Status, Active: a.Status == kt.Active, StartedAt: a.StartedAt.UTC(),
-			MaxPoints: a.MaxPoints, AnsweredCount: a.Answered, TasksCount: a.Tasks}
+			MaxPoints: a.MaxPoints, AnsweredCount: a.Answered, TasksCount: a.Tasks, Partial: a.Partial}
 		if it.Active {
 			left := a.Remaining(now)
 			it.RemainingSeconds = &left
@@ -164,9 +164,9 @@ func (h *KT) writeResult(w http.ResponseWriter, r *http.Request, res kt.Result, 
 	// достижения — с геймификацией (B-10)
 	out := ktResultJSON{AttemptID: res.ID, Track: res.Track, Total: res.Total, MaxPoints: res.MaxPoints, PassPoints: res.PassPoints,
 		Passed: res.Passed, Blocks: make([]ktBlockResultJSON, len(res.Blocks)), PreviousTotal: res.Previous,
-		TimeSpentSeconds: res.Seconds(), XPAwarded: res.XPAwarded, Achievements: []struct{}{}}
+		TimeSpentSeconds: res.Seconds(), Partial: res.Partial, XPAwarded: res.XPAwarded, Achievements: []struct{}{}}
 	for i, b := range res.Blocks {
-		out.Blocks[i] = ktBlockResultJSON{Block: b.ID, Title: b.Title, Score: b.Score, Max: b.Max, Threshold: b.Threshold, Passed: b.Passed}
+		out.Blocks[i] = ktBlockResultJSON{Block: b.ID, Title: b.Title, Score: b.Score, Max: b.Max, Threshold: b.Threshold, Passed: b.Passed, Partial: b.Partial}
 	}
 	respond.JSON(w, http.StatusOK, out)
 }
@@ -233,6 +233,7 @@ type ktListItemJSON struct {
 	RemainingSeconds *int      `json:"remaining_seconds"`
 	AnsweredCount    int       `json:"answered_count"`
 	TasksCount       int       `json:"tasks_count"`
+	Partial          bool      `json:"partial"`
 }
 
 type ktTaskSummaryJSON struct {
@@ -255,12 +256,13 @@ type ktAttemptJSON struct {
 	DeadlineAt       time.Time           `json:"deadline_at"`
 	ServerTime       time.Time           `json:"server_time"`
 	RemainingSeconds int                 `json:"remaining_seconds"`
+	Partial          bool                `json:"partial"`
 	Tasks            []ktTaskSummaryJSON `json:"tasks"`
 }
 
 func newKTAttemptJSON(a kt.State) ktAttemptJSON {
 	out := ktAttemptJSON{ID: a.ID, Track: a.Track, Status: a.Status, StartedAt: a.StartedAt.UTC(), DeadlineAt: a.DeadlineAt.UTC(),
-		ServerTime: a.ServerTime.UTC(), RemainingSeconds: a.Remaining, Tasks: make([]ktTaskSummaryJSON, len(a.Tasks))}
+		ServerTime: a.ServerTime.UTC(), RemainingSeconds: a.Remaining, Partial: a.Partial, Tasks: make([]ktTaskSummaryJSON, len(a.Tasks))}
 	for i, t := range a.Tasks {
 		out.Tasks[i] = newKTTaskSummaryJSON(t)
 	}
@@ -295,6 +297,7 @@ type ktResultJSON struct {
 	Total            int                 `json:"total"`
 	MaxPoints        int                 `json:"max_points"`
 	PassPoints       int                 `json:"pass_points"`
+	Partial          bool                `json:"partial"`
 	Passed           bool                `json:"passed"`
 	Blocks           []ktBlockResultJSON `json:"blocks"`
 	PreviousTotal    *int                `json:"previous_total"`
@@ -310,6 +313,7 @@ type ktBlockResultJSON struct {
 	Max       int    `json:"max"`
 	Threshold int    `json:"threshold"`
 	Passed    bool   `json:"passed"`
+	Partial   bool   `json:"partial"`
 }
 
 type ktReviewJSON struct {

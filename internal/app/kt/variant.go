@@ -8,9 +8,9 @@ import (
 )
 
 // variant собирает вариант: блоки в порядке направления, в каждом столько заданий, сколько в формате (вопросов
-// меньше — все, что есть). В блоки с одним ответом вопросы «несколько ответов» не попадают.
-func (c Config) variant(t Track, cands []quiz.Candidate) []string {
-	var ids []string
+// меньше — все, что есть). В блоки с одним ответом вопросы «несколько ответов» не попадают. maxPoints — максимум баллов
+// за выбранные задания.
+func (c Config) variant(t Track, cands []quiz.Candidate) (ids []string, maxPoints int) {
 	for _, id := range t.Blocks {
 		b := c.Blocks[id]
 		var pool []quiz.Candidate
@@ -19,9 +19,20 @@ func (c Config) variant(t Track, cands []quiz.Candidate) []string {
 				pool = append(pool, q)
 			}
 		}
-		ids = append(ids, pickBlock(pool, b.Tasks)...)
+		picked := pickBlock(pool, b.Tasks)
+		ids = append(ids, picked...)
+		maxPoints += len(picked) * b.PointsPerTask
 	}
-	return ids
+	return ids, maxPoints
+}
+
+// blockPoints — баллы за задание в блоках направления.
+func (c Config) blockPoints(t Track) map[string]int {
+	out := map[string]int{}
+	for _, id := range t.Blocks {
+		out[id] = c.Blocks[id].PointsPerTask
+	}
+	return out
 }
 
 // pickBlock берёт n заданий поровну из всех тем блока и ставит их по порядку тем.

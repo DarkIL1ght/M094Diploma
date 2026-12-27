@@ -57,6 +57,17 @@ func TestParseConfigRejectsInconsistent(t *testing.T) {
 	}
 }
 
+// С одним баллом за задание частичный ответ стоил бы столько же, сколько верный.
+func TestParseConfigPartialNeedsTwoPoints(t *testing.T) {
+	if b := config(t).Blocks["databases"]; b.Scoring != "multi_partial" || b.PointsPerTask != 2 {
+		t.Fatalf("2 балла: %+v", b)
+	}
+	bad := strings.Replace(string(examfile.ExamConfig), `"points_per_task": 2`, `"points_per_task": 1`, 1)
+	if _, err := kt.ParseConfig([]byte(bad)); err == nil || !strings.Contains(err.Error(), "points_per_task 1") {
+		t.Fatalf("1 балл: %v", err)
+	}
+}
+
 func TestPoints(t *testing.T) {
 	cfg := config(t)
 	alg, db := cfg.Blocks["algorithms"], cfg.Blocks["databases"]

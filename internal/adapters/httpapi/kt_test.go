@@ -63,9 +63,9 @@ func TestKTRoutesFollowContract(t *testing.T) {
 	}
 
 	a := getJSON(t, c, http.MethodPost, api+"/attempts", `{"track":"research"}`, http.StatusCreated)
-	hasKeys(t, "KtAttempt", a, "id", "track", "status", "started_at", "deadline_at", "server_time", "remaining_seconds", "tasks")
+	hasKeys(t, "KtAttempt", a, "id", "track", "status", "started_at", "deadline_at", "server_time", "remaining_seconds", "partial", "tasks")
 	grid := items(t, a, "tasks")
-	if a["track"] != "research" || a["status"] != "active" || a["remaining_seconds"] != 14100.0 || len(grid) != 130 {
+	if a["track"] != "research" || a["status"] != "active" || a["remaining_seconds"] != 14100.0 || a["partial"] != false || len(grid) != 130 {
 		t.Fatalf("попытка: %v, %d заданий", a["status"], len(grid))
 	}
 	id := a["id"].(string)
@@ -108,18 +108,18 @@ func TestKTRoutesFollowContract(t *testing.T) {
 		}
 	}
 	live := items(t, getJSON(t, c, http.MethodGet, api+"/attempts", "", http.StatusOK), "items")[0]
-	m := hasKeys(t, "KtAttemptListItem", live, "id", "track", "status", "active", "started_at", "total", "max_points", "passed", "remaining_seconds", "answered_count", "tasks_count")
-	if m["active"] != true || m["total"] != nil || m["passed"] != nil || m["remaining_seconds"] == nil || m["answered_count"] != 1.0 || m["tasks_count"] != 130.0 || m["max_points"] != 150.0 {
+	m := hasKeys(t, "KtAttemptListItem", live, "id", "track", "status", "active", "started_at", "total", "max_points", "passed", "remaining_seconds", "answered_count", "tasks_count", "partial")
+	if m["active"] != true || m["total"] != nil || m["passed"] != nil || m["remaining_seconds"] == nil || m["answered_count"] != 1.0 || m["tasks_count"] != 130.0 || m["max_points"] != 150.0 || m["partial"] != false {
 		t.Fatalf("идущая в истории: %v", m)
 	}
 
 	res := getJSON(t, c, http.MethodPost, api+"/attempts/"+id+"/finish", "", http.StatusOK)
-	hasKeys(t, "KtResult", res, "attempt_id", "track", "total", "max_points", "pass_points", "passed", "blocks", "previous_total",
+	hasKeys(t, "KtResult", res, "attempt_id", "track", "total", "max_points", "pass_points", "passed", "partial", "blocks", "previous_total",
 		"time_spent_seconds", "xp_awarded", "achievements")
 	blocks := items(t, res, "blocks")
-	b := hasKeys(t, "block", blocks[0], "block", "title", "score", "max", "threshold", "passed")
-	if res["attempt_id"] != id || res["total"] != 1.0 || res["pass_points"] != 75.0 || res["passed"] != false || res["previous_total"] != nil || len(blocks) != 4 ||
-		b["block"] != "english" || b["score"] != 1.0 || b["max"] != 50.0 || b["threshold"] != 25.0 {
+	b := hasKeys(t, "block", blocks[0], "block", "title", "score", "max", "threshold", "passed", "partial")
+	if res["attempt_id"] != id || res["total"] != 1.0 || res["pass_points"] != 75.0 || res["passed"] != false || res["partial"] != false || res["previous_total"] != nil || len(blocks) != 4 ||
+		b["block"] != "english" || b["score"] != 1.0 || b["max"] != 50.0 || b["threshold"] != 25.0 || b["partial"] != false {
 		t.Fatalf("итог: %v", res)
 	}
 	if again := getJSON(t, c, http.MethodGet, api+"/attempts/"+id+"/result", "", http.StatusOK); again["total"] != 1.0 {
@@ -142,6 +142,26 @@ func TestKTRoutesFollowContract(t *testing.T) {
 	}
 	if l := items(t, getJSON(t, c, http.MethodGet, api+"/attempts/"+id+"/review?only_mistakes=true", "", http.StatusOK), "items"); len(l) != 129 {
 		t.Fatalf("только ошибки: %d", len(l))
+	}
+}
+
+// Вопросов меньше нормы: partial есть у попытки, в истории, в итоге и у блока, максимум — по заданиям варианта.
+func TestKTPartial(t *testing.T) {
+	q := quiz.Question{ID: "db-1", Subject: "databases", TopicID: "db", Kind: "single", TextMD: "?",
+		Options: []quiz.Option{{ID: "a", TextMD: "1"}, {ID: "b", TextMD: "2"}}}
+	srv, c, _ := newKTServer(t, kttest.New(quiztest.Question{Question: q, Correct: []string{"a"}}))
+	api := srv.URL + "/api/kt/attempts"
+	a := getJSON(t, c, http.MethodPost, api, `{"track":"profile"}`, http.StatusCreated)
+	if a["partial"] != true {
+		t.Fatalf("попытка: %v", a)
+	}
+	if it := items(t, getJSON(t, c, http.MethodGet, api, "", http.StatusOK), "items")[0].(map[string]any); it["partial"] != true || it["max_points"] != 2.0 {
+		t.Fatalf("история: %v", it)
+	}
+	res := getJSON(t, c, http.MethodPost, api+"/"+a["id"].(string)+"/finish", "", http.StatusOK)
+	b := items(t, res, "blocks")[1].(map[string]any)
+	if res["partial"] != true || res["max_points"] != 2.0 || b["partial"] != true || b["max"] != 2.0 || b["threshold"] != 7.0 {
+		t.Fatalf("итог: %v", res)
 	}
 }
 

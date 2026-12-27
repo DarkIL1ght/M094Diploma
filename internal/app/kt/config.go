@@ -60,6 +60,8 @@ func ParseConfig(data []byte) (Config, error) {
 			return Config{}, fmt.Errorf("формат КТ: блок %s, answers %q", id, b.Answers)
 		case b.Scoring != scoringExact && b.Scoring != scoringPartial:
 			return Config{}, fmt.Errorf("формат КТ: блок %s, scoring %q", id, b.Scoring)
+		case b.Scoring == scoringPartial && b.PointsPerTask < 2: // иначе ответ с ошибкой получил бы полный балл
+			return Config{}, fmt.Errorf("формат КТ: блок %s, points_per_task %d, а для %s нужно не меньше 2", id, b.PointsPerTask, scoringPartial)
 		}
 	}
 	for _, id := range []string{"research", "profile"} { // Track в контракте

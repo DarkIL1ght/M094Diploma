@@ -59,8 +59,23 @@ func (s *KTStore) Create(ctx context.Context, sessionID string, a kt.NewAttempt)
 			select $1::uuid, row_number() over (order by k.pos), q.subject, q.id
 			from unnest($2::text[]) with ordinality as k(ext_id, pos)
 			join questions q on q.ext_id = k.ext_id and q.retired_at is null`, id, a.QuestionIDs)
-		if err == nil && tag.RowsAffected() == 0 {
+		if err != nil {
+			return err
+		}
+		switch n := int(tag.RowsAffected()); {
+		case n == 0:
 			return kt.ErrNoQuestions // пустую попытку не сохраняем: откат вместе со строкой kt_attempts
+		case n < len(a.QuestionIDs): // максимум — только за задания, которые остались в варианте
+			blocks, points := make([]string, 0, len(a.BlockPoints)), make([]int, 0, len(a.BlockPoints))
+			for block, p := range a.BlockPoints {
+				blocks, points = append(blocks, block), append(points, p)
+			}
+			_, err = tx.Exec(ctx, `
+				update kt_attempts set max_points = (
+				    select sum(p.points) from kt_tasks k
+				    join unnest($2::text[], $3::int[]) as p(block, points) on p.block = k.block::text
+				    where k.attempt_id = $1)
+				where id = $1`, id, blocks, points)
 		}
 		return err
 	})
@@ -163,6 +178,7 @@ func (s *KTStore) Task(ctx context.Context, sessionID, attemptID, taskID string)
 			return err
 		}
 		t.ID, t.Answered = t.Question.ID, len(t.Selected) > 0
+		// ext_id вопроса уникален (questions.ext_id unique, 00002), а то, что вопрос из этой попытки, проверил запрос выше
 		rows, err := tx.Query(ctx, `
 			select o.ext_id, o.text_md from question_options o join questions q on q.id = o.question_id
 			where q.ext_id = $1 order by o.position`, taskID)
@@ -334,7 +350,7 @@ func (s *KTStore) Close(ctx context.Context, sessionID, attemptID string, now ti
 }
 
 func (s *KTStore) Scores(ctx context.Context, sessionID, attemptID string) (kt.Scores, error) {
-	out := kt.Scores{ByBlock: map[string]int{}}
+	out := kt.Scores{ByBlock: map[string]int{}, Tasks: map[string]int{}}
 	err := readOnly(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
 		if out.Attempt, err = ktAttempt(ctx, tx, sessionID, attemptID); err != nil {
@@ -344,14 +360,14 @@ func (s *KTStore) Scores(ctx context.Context, sessionID, attemptID string) (kt.S
 			return kt.ErrNotFinished
 		}
 		rows, err := tx.Query(ctx, `
-			select block::text, coalesce(sum(points), 0)::int from kt_tasks where attempt_id = $1 group by block`, out.ID)
+			select block::text, coalesce(sum(points), 0)::int, count(*)::int from kt_tasks where attempt_id = $1 group by block`, out.ID)
 		if err != nil {
 			return err
 		}
 		var block string
-		var points int
-		if _, err := pgx.ForEachRow(rows, []any{&block, &points}, func() error {
-			out.ByBlock[block] = points
+		var points, tasks int
+		if _, err := pgx.ForEachRow(rows, []any{&block, &points, &tasks}, func() error {
+			out.ByBlock[block], out.Tasks[block] = points, tasks
 			return nil
 		}); err != nil {
 			return err

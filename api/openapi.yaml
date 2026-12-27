@@ -1982,7 +1982,7 @@ components:
           certificate_instead_of_english: [{points: 25, ielts: 6.0, toefl_ibt: 60}]
     KtAttemptListItem:
       type: object
-      required: [id, track, status, started_at, active]
+      required: [id, track, status, started_at, active, partial]
       properties:
         id: {type: string}
         track: {$ref: '#/components/schemas/Track'}
@@ -1990,7 +1990,8 @@ components:
         active: {type: boolean, description: Попытка ещё идёт — показать «Продолжить»}
         started_at: {type: string, format: date-time}
         total: {type: integer, nullable: true, description: "Сумма баллов, null пока идёт"}
-        max_points: {type: integer}
+        max_points: {type: integer, description: "Максимум за задания варианта; у неполного меньше, чем в формате"}
+        partial: {type: boolean, description: "Вариант неполный: в базе не хватило вопросов, заданий меньше, чем в формате"}
         passed: {type: boolean, nullable: true}
         remaining_seconds: {type: integer, nullable: true, description: Только для идущей попытки}
         answered_count: {type: integer}
@@ -2003,6 +2004,7 @@ components:
         started_at: '2026-11-17T09:00:00Z'
         total: null
         max_points: 150
+        partial: false
         passed: null
         remaining_seconds: 4350
         answered_count: 48
@@ -2018,7 +2020,7 @@ components:
         flagged: {type: boolean, description: Отмечено «вернуться»}
     KtAttempt:
       type: object
-      required: [id, track, status, started_at, deadline_at, server_time, remaining_seconds, tasks]
+      required: [id, track, status, started_at, deadline_at, server_time, remaining_seconds, partial, tasks]
       properties:
         id: {type: string, example: kt-0f3a}
         track: {$ref: '#/components/schemas/Track'}
@@ -2027,6 +2029,7 @@ components:
         deadline_at: {type: string, format: date-time}
         server_time: {type: string, format: date-time, description: Время сервера в момент ответа}
         remaining_seconds: {type: integer, minimum: 0, example: 4350}
+        partial: {type: boolean, description: "Вариант неполный: в базе не хватило вопросов, заданий меньше, чем в формате"}
         tasks:
           type: array
           description: Сетка заданий в порядке блоков
@@ -2039,6 +2042,7 @@ components:
         deadline_at: '2026-11-17T12:55:00Z'
         server_time: '2026-11-17T11:42:30Z'
         remaining_seconds: 4350
+        partial: false
         tasks:
           - {id: task-1, block: english, position: 1, answered: true, flagged: false}
           - {id: task-2, block: english, position: 2, answered: false, flagged: true}
@@ -2084,26 +2088,28 @@ components:
         listen: {text: 'She went to the library yesterday.', lang: en-US, plays_left: 2, max_plays: 2}
     KtResult:
       type: object
-      required: [attempt_id, track, total, max_points, pass_points, passed, blocks, time_spent_seconds, xp_awarded, achievements]
+      required: [attempt_id, track, total, max_points, pass_points, passed, partial, blocks, time_spent_seconds, xp_awarded, achievements]
       properties:
         attempt_id: {type: string}
         track: {$ref: '#/components/schemas/Track'}
         total: {type: integer, example: 98}
-        max_points: {type: integer, example: 150}
+        max_points: {type: integer, example: 150, description: "Максимум за задания варианта; у неполного меньше, чем в формате"}
         pass_points: {type: integer, example: 75}
         passed: {type: boolean, description: Сумма не ниже проходного балла и каждый блок не ниже своего порога}
+        partial: {type: boolean, description: "Неполон хотя бы один блок. Проходной балл и пороги прежние"}
         blocks:
           type: array
           items:
             type: object
-            required: [block, title, score, max, threshold, passed]
+            required: [block, title, score, max, threshold, passed, partial]
             properties:
               block: {$ref: '#/components/schemas/BlockKey'}
               title: {type: string}
               score: {type: integer}
-              max: {type: integer}
+              max: {type: integer, description: Максимум за задания блока в варианте}
               threshold: {type: integer}
               passed: {type: boolean}
+              partial: {type: boolean, description: "Блок неполный: заданий меньше, чем в формате; порог может быть выше max"}
         previous_total: {type: integer, nullable: true, description: Сумма в предыдущей завершённой попытке этого направления}
         time_spent_seconds: {type: integer, minimum: 0}
         xp_awarded: {type: integer, minimum: 0}
@@ -2117,9 +2123,10 @@ components:
         max_points: 150
         pass_points: 75
         passed: true
+        partial: false
         blocks:
-          - {block: english, title: Иностранный язык, score: 28, max: 50, threshold: 25, passed: true}
-          - {block: databases, title: Базы данных, score: 19, max: 40, threshold: 7, passed: true}
+          - {block: english, title: Иностранный язык, score: 28, max: 50, threshold: 25, passed: true, partial: false}
+          - {block: databases, title: Базы данных, score: 19, max: 40, threshold: 7, passed: true, partial: false}
         previous_total: 84
         time_spent_seconds: 10800
         xp_awarded: 300

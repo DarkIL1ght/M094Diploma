@@ -278,9 +278,10 @@ func (s *Store) Scores(_ context.Context, sessionID, attemptID string) (kt.Score
 	if a.Status == kt.Active {
 		return kt.Scores{}, kt.ErrNotFinished
 	}
-	out := kt.Scores{Attempt: a.Attempt, ByBlock: map[string]int{}}
+	out := kt.Scores{Attempt: a.Attempt, ByBlock: map[string]int{}, Tasks: map[string]int{}}
 	for _, t := range a.tasks {
 		out.ByBlock[t.question.Subject] += t.points
+		out.Tasks[t.question.Subject]++
 	}
 	for _, p := range s.attempts {
 		if p == a {

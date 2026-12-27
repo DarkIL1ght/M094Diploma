@@ -58,7 +58,7 @@ func TestKTFromStartToReview(t *testing.T) {
 	ctx := context.Background()
 	svc := e.kt(t)
 	a := ktStart(t, svc, "research")
-	if a.Status != kt.Active || a.MaxPoints != 150 || a.DeadlineAt.Sub(a.StartedAt) != 235*time.Minute || len(a.Tasks) != 5 {
+	if a.Status != kt.Active || a.MaxPoints != 9 || !a.Partial || a.DeadlineAt.Sub(a.StartedAt) != 235*time.Minute || len(a.Tasks) != 5 {
 		t.Fatalf("попытка: %+v", a)
 	}
 	if first := a.Tasks[0]; first != (kt.TaskState{ID: "q-en", Block: "english", Position: 1}) || a.Tasks[4].Block != "databases" {
@@ -89,7 +89,7 @@ func TestKTFromStartToReview(t *testing.T) {
 	}
 
 	r, err := svc.Finish(ctx, "me", a.ID)
-	if err != nil || r.Total != 4 || r.ByBlock["databases"] != 3 || r.ByBlock["english"] != 1 || r.Passed || r.Previous != nil || r.Status != kt.Finished {
+	if err != nil || r.Total != 4 || r.ByBlock["databases"] != 3 || r.ByBlock["english"] != 1 || r.MaxPoints != 9 || !r.Partial || r.Tasks["databases"] != 4 || r.Passed || r.Previous != nil || r.Status != kt.Finished {
 		t.Fatalf("итог: %+v, %v", r, err)
 	}
 	again, err := svc.Finish(ctx, "me", a.ID)
@@ -177,7 +177,7 @@ func TestKTHistoryAndPrevious(t *testing.T) {
 	if err != nil || len(items) != 4 || items[0].ID != active.ID || items[0].Tasks != 5 || items[0].Answered != 0 {
 		t.Fatalf("история: %+v, %v", items, err)
 	}
-	if it := items[1]; it.ID != last.ID || it.Total != 4 || it.Answered != 2 || it.Tasks != 4 || it.MaxPoints != 70 || it.Status != kt.Finished {
+	if it := items[1]; it.ID != last.ID || it.Total != 4 || it.Answered != 2 || it.Tasks != 4 || it.MaxPoints != 8 || !it.Partial || it.Status != kt.Finished {
 		t.Fatalf("завершённая: %+v", it)
 	}
 	if l, _, err := svc.List(ctx, "other"); err != nil || len(l) != 0 {
@@ -300,15 +300,16 @@ func TestKTCreateSkipsRetiredQuestion(t *testing.T) {
 		}
 	}
 	now := time.Now()
-	attempt := kt.NewAttempt{Track: "profile", QuestionIDs: []string{"q1", "q2", "q3"}, StartedAt: now, DeadlineAt: now.Add(time.Hour), MaxPoints: 70}
+	attempt := kt.NewAttempt{Track: "profile", QuestionIDs: []string{"q1", "q2", "q3"}, StartedAt: now, DeadlineAt: now.Add(time.Hour),
+		MaxPoints: 6, BlockPoints: map[string]int{"algorithms": 1, "databases": 2}}
 	retire("q2")
 	id, created, err := st.Create(ctx, "me", attempt)
 	if err != nil || !created {
 		t.Fatalf("создание: %v, created=%v", err, created)
 	}
-	_, tasks, err := st.Attempt(ctx, "me", id)
-	if err != nil || len(tasks) != 2 || tasks[0].ID != "q1" || tasks[1].ID != "q3" || tasks[1].Position != 2 {
-		t.Fatalf("вариант: %+v, %v", tasks, err)
+	a, tasks, err := st.Attempt(ctx, "me", id)
+	if err != nil || a.MaxPoints != 4 || len(tasks) != 2 || tasks[0].ID != "q1" || tasks[1].ID != "q3" || tasks[1].Position != 2 {
+		t.Fatalf("вариант: %+v, максимум %d, %v", tasks, a.MaxPoints, err)
 	}
 	retire("q1", "q3")
 	if _, _, err := st.Create(ctx, "other", attempt); !errors.Is(err, kt.ErrNoQuestions) {

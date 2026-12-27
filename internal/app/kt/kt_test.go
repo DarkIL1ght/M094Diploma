@@ -82,7 +82,7 @@ func TestStartFollowsFormat(t *testing.T) {
 	} {
 		svc, _ := newService(t)
 		a := start(t, svc, track)
-		if a.Track != track || a.Status != kt.Active || a.MaxPoints != want.max || a.DeadlineAt.Sub(a.StartedAt) != time.Duration(want.minutes)*time.Minute {
+		if a.Track != track || a.Status != kt.Active || a.MaxPoints != want.max || a.Partial || a.DeadlineAt.Sub(a.StartedAt) != time.Duration(want.minutes)*time.Minute {
 			t.Errorf("%s: %+v", track, a.Attempt)
 		}
 		if a.Remaining > want.minutes*60 || a.Remaining < want.minutes*60-5 || a.ServerTime.Before(a.StartedAt) {
@@ -201,8 +201,24 @@ func TestVariantPrefersFreshQuestions(t *testing.T) {
 func TestVariantWithFewQuestions(t *testing.T) {
 	svc := kt.New(kttest.New(pool("databases", 1, 4)...), config(t))
 	a := start(t, svc, "profile")
-	if len(a.Tasks) != 4 || a.MaxPoints != 70 {
-		t.Fatalf("неполный вариант: %d заданий, максимум %d", len(a.Tasks), a.MaxPoints)
+	if len(a.Tasks) != 4 || a.MaxPoints != 8 || !a.Partial {
+		t.Fatalf("неполный вариант: %d заданий, максимум %d, partial %v", len(a.Tasks), a.MaxPoints, a.Partial)
+	}
+	if l, _, err := svc.List(ctx, "me"); err != nil || len(l) != 1 || !l[0].Partial || l[0].MaxPoints != 8 {
+		t.Fatalf("неполный в истории: %+v, %v", l, err)
+	}
+	answer(t, svc, a, map[string]int{"databases": 4}, nil)
+	r, err := svc.Finish(ctx, "me", a.ID)
+	if err != nil || r.Total != 8 || r.MaxPoints != 8 || !r.Partial || r.PassPoints != 30 || r.Passed {
+		t.Fatalf("итог неполного: %+v, %v", r, err)
+	}
+	// пороги прежние: блок без заданий порог не проходит
+	want := []kt.BlockResult{
+		{ID: "algorithms", Title: "Алгоритмы и структуры данных", Threshold: 7, Partial: true},
+		{ID: "databases", Title: "Базы данных", Score: 8, Max: 8, Threshold: 7, Passed: true, Partial: true},
+	}
+	if !slices.Equal(r.Blocks, want) {
+		t.Fatalf("блоки неполного: %+v", r.Blocks)
 	}
 	if _, err := kt.New(kttest.New(), config(t)).Start(ctx, "me", "profile"); !errors.Is(err, kt.ErrNoQuestions) {
 		t.Fatalf("без вопросов: %v", err)
@@ -263,14 +279,14 @@ func TestResultBothTracks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.Total != c.total || r.PassPoints != c.pass || r.Passed != c.passed || r.Status != kt.Finished || r.Previous != nil || r.XPAwarded != 0 {
+		if r.Total != c.total || r.PassPoints != c.pass || r.Passed != c.passed || r.Status != kt.Finished || r.Partial || r.Previous != nil || r.XPAwarded != 0 {
 			t.Errorf("%s, %s: %+v", c.track, c.name, r)
 		}
 		if len(r.Blocks) != len(c.blocks) {
 			t.Errorf("%s, %s: блоков %d", c.track, c.name, len(r.Blocks))
 		}
 		for _, b := range r.Blocks {
-			if got := (block{b.Score, b.Max, b.Threshold, b.Passed}); got != c.blocks[b.ID] || b.Title == "" {
+			if got := (block{b.Score, b.Max, b.Threshold, b.Passed}); got != c.blocks[b.ID] || b.Title == "" || b.Partial {
 				t.Errorf("%s, %s, %s: %+v", c.track, c.name, b.ID, got)
 			}
 		}
