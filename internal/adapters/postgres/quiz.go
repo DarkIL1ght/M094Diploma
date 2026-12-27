@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/DarkIL1ght/M094Diploma/internal/app/practice"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
 )
 
@@ -21,7 +22,10 @@ type QuizStore struct {
 // NewQuizStore создаёт хранилище тестов поверх пула.
 func NewQuizStore(pool *pgxpool.Pool) *QuizStore { return &QuizStore{pool: pool} }
 
-var _ quiz.Store = (*QuizStore)(nil)
+var (
+	_ quiz.Store        = (*QuizStore)(nil)
+	_ practice.Mistakes = (*QuizStore)(nil)
+)
 
 // uuidRe — вид идентификатора теста. Другой строке нечего искать в базе: сразу ErrNotFound, без ошибки приведения типа.
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -35,22 +39,60 @@ func (s *QuizStore) TopicTitle(ctx context.Context, topicID string) (string, err
 	return title, err
 }
 
-func (s *QuizStore) Candidates(ctx context.Context, sessionID, topicID string) ([]quiz.Candidate, error) {
-	rows, err := s.pool.Query(ctx, `
-		select q.ext_id, coalesce(m.ext_id, ''), coalesce(p.answered, 0)::int
-		from questions q
-		join topics t on t.id = q.topic_id
-		left join shared_materials m on m.id = q.shared_material_id
-		left join question_progress p on p.question_id = q.id and p.session_id = $1
-		where t.ext_id = $2 and q.retired_at is null
-		order by q.id`, sessionID, topicID)
+// candidates — действующие вопросы действующих тем с ответами пользователя ($1 — сессия); условие и порядок дописываются.
+const candidates = `
+	select q.ext_id, coalesce(m.ext_id, ''), q.subject::text, coalesce(t.ext_id, ''),
+	       coalesce(p.answered, 0)::int, coalesce(p.correct, 0)::int
+	from questions q
+	left join topics t on t.id = q.topic_id
+	left join shared_materials m on m.id = q.shared_material_id
+	left join question_progress p on p.question_id = q.id and p.session_id = $1
+	where q.retired_at is null and t.retired_at is null and `
+
+// inMistakes — quiz.InMistakes для question_progress p; $2 — quiz.RequiredStreak.
+const inMistakes = `p.answered > p.correct and p.correct_streak < $2`
+
+func (s *QuizStore) candidates(ctx context.Context, sql string, args ...any) ([]quiz.Candidate, error) {
+	rows, err := s.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (quiz.Candidate, error) {
 		var c quiz.Candidate
-		err := r.Scan(&c.ID, &c.SharedID, &c.Answered)
+		err := r.Scan(&c.ID, &c.SharedID, &c.Subject, &c.TopicID, &c.Answered, &c.Correct)
 		return c, err
+	})
+}
+
+func (s *QuizStore) Candidates(ctx context.Context, sessionID, topicID string) ([]quiz.Candidate, error) {
+	return s.candidates(ctx, candidates+`t.ext_id = $2 order by q.id`, sessionID, topicID)
+}
+
+func (s *QuizStore) SubjectCandidates(ctx context.Context, sessionID string, subjects []string) ([]quiz.Candidate, error) {
+	return s.candidates(ctx, candidates+`q.subject = any($2::text[]) order by q.id`, sessionID, subjects)
+}
+
+func (s *QuizStore) MistakeCandidates(ctx context.Context, sessionID string) ([]quiz.Candidate, error) {
+	return s.candidates(ctx, candidates+inMistakes+` order by p.last_answered_at, q.id`, sessionID, quiz.RequiredStreak)
+}
+
+// Mistakes — practice.Mistakes: те же вопросы, что у MistakeCandidates, с текстом и темой.
+func (s *QuizStore) Mistakes(ctx context.Context, sessionID string) ([]practice.Mistake, error) {
+	rows, err := s.pool.Query(ctx, `
+		select q.ext_id, q.text_md, q.subject::text, coalesce(t.ext_id, ''), coalesce(t.title, ''),
+		       p.answered - p.correct, p.correct_streak
+		from question_progress p
+		join questions q on q.id = p.question_id
+		left join topics t on t.id = q.topic_id
+		where p.session_id = $1 and q.retired_at is null and t.retired_at is null and `+inMistakes+`
+		order by t.position nulls last, t.id, p.last_answered_at desc, q.id`, sessionID, quiz.RequiredStreak)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (practice.Mistake, error) {
+		var m practice.Mistake
+		err := r.Scan(&m.QuestionID, &m.TextMD, &m.Subject, &m.TopicID, &m.TopicTitle, &m.Mistakes, &m.Streak)
+		return m, err
 	})
 }
 
