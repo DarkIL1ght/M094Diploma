@@ -161,7 +161,7 @@ func (h *KT) writeResult(w http.ResponseWriter, r *http.Request, res kt.Result, 
 		h.fail(w, r, err)
 		return
 	}
-	// достижения — с геймификацией (B-10)
+	// достижения — B-10
 	out := ktResultJSON{AttemptID: res.ID, Track: res.Track, Total: res.Total, MaxPoints: res.MaxPoints, PassPoints: res.PassPoints,
 		Passed: res.Passed, Blocks: make([]ktBlockResultJSON, len(res.Blocks)), PreviousTotal: res.Previous,
 		TimeSpentSeconds: res.Seconds(), Partial: res.Partial, XPAwarded: res.XPAwarded, Achievements: []struct{}{}}

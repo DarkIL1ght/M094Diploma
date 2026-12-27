@@ -34,7 +34,7 @@ func newServerWith(t *testing.T, trustProxy bool, store session.Store, tune func
 	t.Helper()
 	var logs bytes.Buffer
 	log := testLogger(&logs)
-	a := NewSessions(session.New(store), log, trustProxy)
+	a := NewSessions(session.New(store), nil, log, trustProxy)
 	if tune != nil {
 		tune(a)
 	}

@@ -2,24 +2,18 @@ package httpapi
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/memstore"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/session"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/study/studytest"
 )
-
-type tenXP struct{}
-
-func (tenXP) SectionStudied(context.Context, string, time.Time) (int, error) { return 10, nil }
 
 func studyContent() *studytest.Store {
 	return studytest.New(
@@ -40,7 +34,7 @@ func newStudyServer(t *testing.T, store study.Store) (*httptest.Server, *http.Cl
 	var logs bytes.Buffer
 	srv := httptest.NewServer(NewRouter(testLogger(&logs), Deps{
 		Sessions: session.New(memstore.New()),
-		Study:    study.New(store, tenXP{}),
+		Study:    study.New(store),
 	}))
 	t.Cleanup(srv.Close)
 	c := browser(t)

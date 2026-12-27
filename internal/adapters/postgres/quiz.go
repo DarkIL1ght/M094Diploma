@@ -10,6 +10,7 @@ import (
 
 	"github.com/DarkIL1ght/M094Diploma/internal/app/practice"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 )
 
 // QuizStore — quiz.Store: тесты (test_attempts, test_questions) и счётчики ответов (question_progress,
@@ -340,10 +341,11 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 		var correct, xp, added *int
 		err := tx.QueryRow(ctx, `
 			select a.id::text, a.status, a.started_at, a.finished_at, a.correct, a.xp_awarded, a.mistakes_added,
+			       a.xp_before, a.xp_after,
 			       (select count(*) from test_questions where attempt_id = a.id)::int
 			from test_attempts a where a.id = $1 and a.session_id = $2
 			for update`, attemptID, sessionID).
-			Scan(&res.AttemptID, &status, &res.StartedAt, &finishedAt, &correct, &xp, &added, &res.Total)
+			Scan(&res.AttemptID, &status, &res.StartedAt, &finishedAt, &correct, &xp, &added, &res.XPBefore, &res.XPAfter, &res.Total)
 		if isNoRows(err) {
 			return quiz.ErrNotFound
 		}
@@ -396,9 +398,16 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 			return err
 		}
 		res.FinishedAt = now
+		// XP — в той же транзакции: завершение под блокировкой теста проходит один раз, значит, и начисление одно
+		reward := rewards.TestFinished(res.StartedAt, now, len(answeredIDs), res.Correct, res.Total)
+		res.XPAwarded = reward.XP
+		if res.XPBefore, res.XPAfter, err = credit(ctx, tx, sessionID, reward); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `
-			update test_attempts set status = 'finished', finished_at = $2, correct = $3, xp_awarded = 0, mistakes_added = $4
-			where id = $1`, attemptID, now, res.Correct, res.MistakesAdded)
+			update test_attempts set status = 'finished', finished_at = $2, correct = $3, xp_awarded = $4, mistakes_added = $5,
+			    xp_before = $6, xp_after = $7
+			where id = $1`, attemptID, now, res.Correct, res.XPAwarded, res.MistakesAdded, res.XPBefore, res.XPAfter)
 		return err
 	})
 	res.StartedAt, res.FinishedAt = res.StartedAt.UTC(), res.FinishedAt.UTC()

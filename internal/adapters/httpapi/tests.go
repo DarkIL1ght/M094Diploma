@@ -10,6 +10,7 @@ import (
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/middleware"
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/respond"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 )
 
 const (
@@ -121,10 +122,12 @@ func (h *Tests) finish(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	// уровень, XP и достижения — с геймификацией (B-09, B-10); пока значения нового пользователя, как в /api/me
+	level := rewards.Level(res.XPAfter)
+	// достижения — B-10
 	respond.JSON(w, http.StatusOK, testResultJSON{
 		AttemptID: res.AttemptID, Correct: res.Correct, Total: res.Total, Accuracy: res.Accuracy(),
-		TimeSeconds: res.Seconds(), XPAwarded: res.XPAwarded, Level: 1, XPToNext: 100,
+		TimeSeconds: res.Seconds(), XPAwarded: res.XPAwarded,
+		LeveledUp: level > rewards.Level(res.XPBefore), Level: level, XPToNext: rewards.XPToNext(res.XPAfter),
 		Achievements: []struct{}{}, MistakesAdded: res.MistakesAdded,
 	})
 }

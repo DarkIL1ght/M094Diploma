@@ -9,6 +9,7 @@ import (
 
 	"github.com/DarkIL1ght/M094Diploma/internal/app/kt"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 )
 
 // KTStore — kt.Store: попытки и задания пробного КТ (kt_attempts, kt_tasks, migrations/00004_kt.sql). Ответы пополняют
@@ -280,10 +281,10 @@ func (s *KTStore) Close(ctx context.Context, sessionID, attemptID string, now ti
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var track, status string
-		var deadline time.Time
+		var started, deadline time.Time
 		err := tx.QueryRow(ctx, `
-			select track, status, deadline_at from kt_attempts where id = $1 and session_id = $2 for update`,
-			attemptID, sessionID).Scan(&track, &status, &deadline)
+			select track, status, started_at, deadline_at from kt_attempts where id = $1 and session_id = $2 for update`,
+			attemptID, sessionID).Scan(&track, &status, &started, &deadline)
 		if isNoRows(err) {
 			return kt.ErrNotFound
 		}
@@ -334,17 +335,26 @@ func (s *KTStore) Close(ctx context.Context, sessionID, attemptID string, now ti
 		// без ответа задание в счётчики и «ошибки» не идёт; неполный балл — ошибка
 		var answeredIDs []int64
 		var oks []bool
+		full := 0
 		for i, a := range answers {
 			if len(a.Selected) > 0 {
 				answeredIDs, oks = append(answeredIDs, ids[i]), append(oks, out.Full[i])
+			}
+			if out.Full[i] {
+				full++
 			}
 		}
 		if _, err := recordAnswers(ctx, tx, sessionID, answeredIDs, oks, finishedAt); err != nil {
 			return err
 		}
+		// у просроченной попытки день занятий — день срока, а не запроса, который её закрыл
+		reward := rewards.KTFinished(started, finishedAt, len(answeredIDs), full, out.Total, out.Passed)
+		if _, _, err := credit(ctx, tx, sessionID, reward); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `
-			update kt_attempts set status = $2, finished_at = $3, total = $4, passed = $5, xp_awarded = 0 where id = $1`,
-			attemptID, status, finishedAt, out.Total, out.Passed)
+			update kt_attempts set status = $2, finished_at = $3, total = $4, passed = $5, xp_awarded = $6 where id = $1`,
+			attemptID, status, finishedAt, out.Total, out.Passed, reward.XP)
 		return err
 	})
 }
@@ -370,6 +380,9 @@ func (s *KTStore) Scores(ctx context.Context, sessionID, attemptID string) (kt.S
 			out.ByBlock[block], out.Tasks[block] = points, tasks
 			return nil
 		}); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `select xp_awarded from kt_attempts where id = $1`, out.ID).Scan(&out.XPAwarded); err != nil {
 			return err
 		}
 		var previous int

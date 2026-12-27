@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 )
 
@@ -123,36 +124,51 @@ func (s *StudyStore) Section(ctx context.Context, sessionID, sectionID string) (
 
 // MarkStudied: строка section_marks появляется при первой отметке и остаётся после снятия — по ней видно,
 // что XP за раздел уже начислен. Одновременные первые отметки не дадут два начисления: вставит строку один запрос.
-func (s *StudyStore) MarkStudied(ctx context.Context, sessionID, sectionID string, studied bool, now time.Time) (bool, error) {
+// XP начисляется в той же транзакции: сбой не оставит отметку без награды.
+func (s *StudyStore) MarkStudied(ctx context.Context, sessionID, sectionID string, studied bool, now time.Time) (int, error) {
 	var id int64
+	var runes int
 	err := s.pool.QueryRow(ctx, `
-		select s.id from sections s join topics t on t.id = s.topic_id
-		where s.ext_id = $1 and s.retired_at is null and t.retired_at is null`, sectionID).Scan(&id)
+		select s.id, char_length(s.body_md) from sections s join topics t on t.id = s.topic_id
+		where s.ext_id = $1 and s.retired_at is null and t.retired_at is null`, sectionID).Scan(&id, &runes)
 	if isNoRows(err) {
-		return false, study.ErrNotFound
+		return 0, study.ErrNotFound
 	}
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if !studied {
 		_, err := s.pool.Exec(ctx, `
 			update section_marks set studied = false, updated_at = $3
 			where session_id = $1 and section_id = $2 and studied`, sessionID, id, now)
-		return false, err
+		return 0, err
 	}
-	// Вставка — первая отметка. Строка уже есть: снятая отметка ставится снова, уже стоящая не трогается
-	// (тогда returning пуст). xmax = 0 — строка вставлена, а не обновлена.
-	var inserted bool
-	err = s.pool.QueryRow(ctx, `
-		insert into section_marks (session_id, section_id, studied, first_studied_at, updated_at)
-		values ($1, $2, true, $3, $3)
-		on conflict (session_id, section_id) do update set studied = true, updated_at = excluded.updated_at
-			where not section_marks.studied
-		returning xmax = 0`, sessionID, id, now).Scan(&inserted)
-	if isNoRows(err) {
-		return false, nil
+	xp := 0
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Вставка — первая отметка. Строка уже есть: снятая отметка ставится снова, уже стоящая не трогается
+		// (тогда returning пуст). xmax = 0 — строка вставлена, а не обновлена.
+		var inserted bool
+		err := tx.QueryRow(ctx, `
+			insert into section_marks (session_id, section_id, studied, first_studied_at, updated_at)
+			values ($1, $2, true, $3, $3)
+			on conflict (session_id, section_id) do update set studied = true, updated_at = excluded.updated_at
+				where not section_marks.studied
+			returning xmax = 0`, sessionID, id, now).Scan(&inserted)
+		if isNoRows(err) {
+			return nil
+		}
+		if err != nil || !inserted {
+			return err
+		}
+		reward := rewards.SectionStudied(now, runes)
+		xp = reward.XP
+		_, _, err = credit(ctx, tx, sessionID, reward)
+		return err
+	})
+	if err != nil {
+		return 0, err
 	}
-	return inserted, err
+	return xp, nil
 }
 
 func (s *StudyStore) SearchDocs(ctx context.Context) ([]study.Doc, error) {

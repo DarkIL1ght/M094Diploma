@@ -11,6 +11,7 @@ import (
 	"github.com/DarkIL1ght/M094Diploma/internal/app/kt"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz/quiztest"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 )
 
 type task struct {
@@ -25,6 +26,7 @@ type attempt struct {
 	kt.Attempt
 	sessionID string
 	tasks     []*task
+	xp        int
 }
 
 // Store — вопросы и попытки в памяти. Err, если задан, возвращает каждый метод.
@@ -259,12 +261,18 @@ func (s *Store) Close(_ context.Context, sessionID, attemptID string, now time.T
 	if s.answered[sessionID] == nil {
 		s.answered[sessionID] = map[string]int{}
 	}
+	answered, full := 0, 0
 	for i, t := range a.tasks {
 		t.points = out.Points[i]
 		if len(t.selected) > 0 {
+			answered++
 			s.answered[sessionID][t.question.ID]++
 		}
+		if out.Full[i] {
+			full++
+		}
 	}
+	a.xp = rewards.KTFinished(a.StartedAt, a.FinishedAt, answered, full, out.Total, out.Passed).XP
 	return nil
 }
 
@@ -278,7 +286,7 @@ func (s *Store) Scores(_ context.Context, sessionID, attemptID string) (kt.Score
 	if a.Status == kt.Active {
 		return kt.Scores{}, kt.ErrNotFinished
 	}
-	out := kt.Scores{Attempt: a.Attempt, ByBlock: map[string]int{}, Tasks: map[string]int{}}
+	out := kt.Scores{Attempt: a.Attempt, ByBlock: map[string]int{}, Tasks: map[string]int{}, XPAwarded: a.xp}
 	for _, t := range a.tasks {
 		out.ByBlock[t.question.Subject] += t.points
 		out.Tasks[t.question.Subject]++

@@ -118,7 +118,7 @@ func TestKTRoutesFollowContract(t *testing.T) {
 		"time_spent_seconds", "xp_awarded", "achievements")
 	blocks := items(t, res, "blocks")
 	b := hasKeys(t, "block", blocks[0], "block", "title", "score", "max", "threshold", "passed", "partial")
-	if res["attempt_id"] != id || res["total"] != 1.0 || res["pass_points"] != 75.0 || res["passed"] != false || res["partial"] != false || res["previous_total"] != nil || len(blocks) != 4 ||
+	if res["attempt_id"] != id || res["total"] != 1.0 || res["pass_points"] != 75.0 || res["passed"] != false || res["partial"] != false || res["previous_total"] != nil || res["xp_awarded"] != 2.0 || len(blocks) != 4 ||
 		b["block"] != "english" || b["score"] != 1.0 || b["max"] != 50.0 || b["threshold"] != 25.0 || b["partial"] != false {
 		t.Fatalf("итог: %v", res)
 	}

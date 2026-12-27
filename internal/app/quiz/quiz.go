@@ -1,5 +1,5 @@
 // Package quiz — тесты: подбор вопросов, ответы по ходу теста, итог и разбор. Режимы: тест по теме (B-06), работа над
-// ошибками и смешанный тест (B-07). XP и уровни за тест — геймификация (B-09).
+// ошибками и смешанный тест (B-07). XP за тест — правила геймификации rewards (B-09).
 package quiz
 
 import (
@@ -103,7 +103,8 @@ type AnswerTarget struct {
 	OptionIDs []string
 }
 
-// Result — итог теста. XP, уровень и достижения — B-09/B-10, пока XP = 0.
+// Result — итог теста. XPAwarded — за сам тест (rewards.TestFinished); XPBefore и XPAfter — весь XP пользователя до и после
+// завершения, вместе с заданиями дня, которые этот тест выполнил: по ним считается уровень. Достижения — B-10.
 type Result struct {
 	AttemptID     string
 	Correct       int
@@ -111,6 +112,8 @@ type Result struct {
 	StartedAt     time.Time
 	FinishedAt    time.Time
 	XPAwarded     int
+	XPBefore      int
+	XPAfter       int
 	MistakesAdded int
 }
 
@@ -159,8 +162,8 @@ type Store interface {
 	// SaveAnswer заменяет ответ на вопрос (пустой selected — ответа нет). ErrNotFound — нет теста или вопроса в нём,
 	// ErrFinished — тест завершён.
 	SaveAnswer(ctx context.Context, sessionID, attemptID, questionID string, selected []string) error
-	// Finish проверяет ответы (Correct), обновляет счётчики ответов и «ошибки» (RequiredStreak) и сохраняет итог —
-	// всё атомарно. Повторный вызов возвращает сохранённый итог и ничего не меняет.
+	// Finish проверяет ответы (Correct), обновляет счётчики ответов и «ошибки» (RequiredStreak), начисляет XP и сохраняет
+	// итог — всё атомарно. Повторный вызов возвращает сохранённый итог и ничего не меняет.
 	Finish(ctx context.Context, sessionID, attemptID string, now time.Time) (Result, error)
 	// Review — разбор завершённого теста по порядку вопросов; ErrNotFinished — тест идёт.
 	Review(ctx context.Context, sessionID, attemptID string) ([]ReviewItem, error)
