@@ -191,7 +191,7 @@ type TaskView struct {
 }
 
 // BlockResult — баллы блока против порога. Max — за задания, которые были в варианте; Partial — их меньше, чем в
-// формате. Порог при этом прежний, поэтому в очень коротком блоке он может быть выше Max.
+// формате, и тогда Threshold уменьшен пропорционально (Config.thresholds).
 type BlockResult struct {
 	ID, Title             string
 	Score, Max, Threshold int
@@ -364,12 +364,13 @@ func (s *Service) result(ctx context.Context, sessionID, attemptID string) (Resu
 		return Result{}, err
 	}
 	t := s.cfg.Tracks[sc.Track]
-	res := Result{Scores: sc, PassPoints: t.Pass}
+	thresholds, pass := s.cfg.thresholds(t, sc.Tasks)
+	res := Result{Scores: sc, PassPoints: pass}
 	for _, id := range t.Blocks {
 		b, score, tasks := s.cfg.Blocks[id], sc.ByBlock[id], sc.Tasks[id]
 		res.Partial = res.Partial || tasks < b.Tasks
 		res.Blocks = append(res.Blocks, BlockResult{ID: id, Title: b.Title, Score: score, Max: tasks * b.PointsPerTask,
-			Threshold: b.Threshold, Passed: score >= b.Threshold, Partial: tasks < b.Tasks})
+			Threshold: thresholds[id], Passed: score >= thresholds[id], Partial: tasks < b.Tasks})
 	}
 	return res, nil
 }
@@ -394,21 +395,23 @@ func (s *Service) Review(ctx context.Context, sessionID, attemptID, block string
 	}), nil
 }
 
-// grade считает баллы. КТ сдан, если сумма не ниже проходного балла направления и каждый блок не ниже своего порога.
+// grade считает баллы. КТ сдан, если сумма не ниже проходного балла направления и каждый блок не ниже своего порога;
+// у неполного варианта пороги пропорциональны (Config.thresholds), так же, как в result.
 func (s *Service) grade(track string, tasks []Answered) Outcome {
 	out := Outcome{Points: make([]int, len(tasks)), Full: make([]bool, len(tasks))}
-	byBlock := map[string]int{}
+	byBlock, count := map[string]int{}, map[string]int{}
 	for i, a := range tasks {
 		b := s.cfg.Blocks[a.Block]
+		count[a.Block]++
 		out.Points[i] = b.Points(a.Selected, a.Correct)
 		out.Full[i] = out.Points[i] == b.PointsPerTask
 		out.Total += out.Points[i]
 		byBlock[a.Block] += out.Points[i]
 	}
-	t := s.cfg.Tracks[track]
-	out.Passed = out.Total >= t.Pass
-	for _, id := range t.Blocks {
-		out.Passed = out.Passed && byBlock[id] >= s.cfg.Blocks[id].Threshold
+	thresholds, pass := s.cfg.thresholds(s.cfg.Tracks[track], count)
+	out.Passed = out.Total >= pass
+	for id, need := range thresholds {
+		out.Passed = out.Passed && byBlock[id] >= need
 	}
 	return out
 }
