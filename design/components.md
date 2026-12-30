@@ -1,7 +1,7 @@
 # Базовые компоненты (A-04)
 
 Библиотека компонентов находится в Figma, на странице **Components**:
-https://www.figma.com/design/eEmIWFxA3osoTxvca04MNs/Diploma?node-id=9-2&p=f&t=JQR2WimC2ZPNrcOh-0
+https://www.figma.com/design/eEmIWFxA3osoTxvca04MNs/Diploma
 
 Все цвета, отступы, радиусы и размеры шрифта привязаны к переменным из `design/tokens.json` (задача A-03).
 
@@ -22,7 +22,26 @@ https://www.figma.com/design/eEmIWFxA3osoTxvca04MNs/Diploma?node-id=9-2&p=f&t=JQ
 
 ## Текстовые стили
 
-Text/Body, Text/Label, Text/Label Small, Text/Caption, Text/Title (шрифт Inter).
+Шрифт Inter. Размер шрифта в стилях привязан к переменным `font/size/*` из `design/tokens.json`.
+
+| Стиль | Размер, начертание |
+|---|---|
+| Text/Micro | 11, Regular |
+| Text/Caption | 12, Regular |
+| Text/Label Small | 12, Medium |
+| Text/Body Small | 13, Regular |
+| Text/Label Compact | 13, Medium |
+| Text/Body | 14, Regular |
+| Text/Label | 14, Medium |
+| Text/Body Large | 16, Regular |
+| Text/Label Large | 16, Medium |
+| Text/Subtitle | 16, Semi Bold |
+| Text/Title | 18, Semi Bold |
+| Text/Heading | 20, Semi Bold |
+| Text/Heading Large | 24, Semi Bold |
+| Text/Display | 28, Semi Bold |
+
+Стиль `Text/Code` (код) описан в `design/learning-components.md`. Редкие сочетания, не вошедшие в шкалу, заведены как `Text/<размер> <начертание>`: 11 Semi Bold, 12 Semi Bold, 13 Semi Bold, 14 Semi Bold, 15 Medium, 18 Regular, 18 Medium, 24 Regular. Это следы ручной подгонки вайрфреймов: при желании их можно привести к основной шкале.
 
 ## Где используется
 
