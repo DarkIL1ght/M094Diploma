@@ -1,6 +1,7 @@
 import { createLayout } from './layout.js';
 import { startRouter } from './router.js';
 import { createView } from './views.js';
+import { examView } from './exam.js';
 import { studyView } from './study.js';
 import { setupSearch } from './search.js';
 import { quizView } from './quiz.js';
@@ -17,6 +18,7 @@ startRouter(({ route, params }, { focus = true } = {}) => {
   document.title = `${route.title} · ExamPrep`;
   let view;
   if (route.path?.startsWith('/learn')) view = studyView(params, currentPage.signal);
+  else if (route.section === 'kt') view = examView(route, params, currentPage.signal);
   else if (route.path?.startsWith('/test/')) view = quizView(route, params.attemptId, currentPage.signal);
   else if (route.section === 'practice') view = practiceView(route, currentPage.signal);
   else view = createView(route, params);
