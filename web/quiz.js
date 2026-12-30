@@ -18,10 +18,12 @@ export function startTest(label, options, signal) {
   status.setAttribute('role', 'status');
   start.onclick = async () => {
     if (start.disabled) return;
+    const json = typeof options === 'function' ? options() : options;
+    if (!json) return;
     start.disabled = true;
     status.textContent = 'Загрузка…';
     try {
-      const attempt = await api.request('/api/tests', { method: 'POST', json: options, signal });
+      const attempt = await api.request('/api/tests', { method: 'POST', json, signal });
       if (!signal.aborted) location.assign('/test/' + encodeURIComponent(attempt.id) + (attempt.resumed ? '?resumed=1' : ''));
     } catch (error) {
       if (signal.aborted) return;
@@ -175,6 +177,11 @@ export function quizView(route, id, signal) {
     const data = await api.request(path, { signal });
     if (signal.aborted) return;
     title.textContent = data.title;
+    if (data.mode === 'mixed' || data.mode === 'mistakes') {
+      const back = page.lastElementChild;
+      back.href = '/practice/' + data.mode;
+      back.textContent = 'К практике';
+    }
     body.replaceChildren();
     if (data.status === 'finished') {
       const result = await api.request(path + '/finish', { method: 'POST', signal });

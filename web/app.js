@@ -4,6 +4,7 @@ import { createView } from './views.js';
 import { studyView } from './study.js';
 import { setupSearch } from './search.js';
 import { quizView } from './quiz.js';
+import { practiceView } from './practice.js';
 
 const showPage = createLayout(document.querySelector('#app'));
 const resetSearch = setupSearch(document.querySelector('.header-inner'));
@@ -17,6 +18,7 @@ startRouter(({ route, params }, { focus = true } = {}) => {
   let view;
   if (route.path?.startsWith('/learn')) view = studyView(params, currentPage.signal);
   else if (route.path?.startsWith('/test/')) view = quizView(route, params.attemptId, currentPage.signal);
+  else if (route.section === 'practice') view = practiceView(route, currentPage.signal);
   else view = createView(route, params);
   showPage(route, view, focus);
 });
