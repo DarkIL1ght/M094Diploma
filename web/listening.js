@@ -1,7 +1,7 @@
 import { createApi } from './api.js';
 import { createButton } from './components.js';
 
-export function listeningPlayer({ attemptId, task, signal, onChange, speech = window.speechSynthesis,
+export function listeningPlayer({ attemptId, task, taskId = task.id, signal, onChange, speech = window.speechSynthesis,
   Utterance = window.SpeechSynthesisUtterance, api = createApi() }) {
   const { text, lang, max_plays, plays_left } = task.listen;
   let left = Math.min(plays_left, max_plays, 2);
@@ -22,9 +22,18 @@ export function listeningPlayer({ attemptId, task, signal, onChange, speech = wi
     pending = true;
     update('Проверяем доступность…');
     try {
+      const baseLanguage = lang.toLowerCase().split('-')[0];
+      const voices = speech.getVoices?.();
+      const voice = voices?.find(item => item.lang.toLowerCase().split('-')[0] === baseLanguage);
+      if (voices && !voice) {
+        pending = false;
+        update('Подходящий голос для озвучивания недоступен на этом устройстве.');
+        return;
+      }
       const utterance = new Utterance(text);
       utterance.lang = lang;
-      const path = '/api/kt/attempts/' + encodeURIComponent(attemptId) + '/tasks/' + encodeURIComponent(task.id) + '/listen';
+      if (voice) utterance.voice = voice;
+      const path = '/api/kt/attempts/' + encodeURIComponent(attemptId) + '/tasks/' + encodeURIComponent(taskId) + '/listen';
       const result = await api.request(path, { method: 'POST', signal });
       if (signal.aborted) return;
       if (!Number.isInteger(result.plays_left) || result.plays_left < 0) throw new Error('Некорректный счётчик');
@@ -47,7 +56,8 @@ export function listeningPlayer({ attemptId, task, signal, onChange, speech = wi
       const counted = !!active;
       active = null;
       if (error.status === 409) left = 0;
-      update(counted ? 'Ошибка озвучивания. Попытка учтена.' : 'Прослушивание недоступно.');
+      update(counted ? 'Ошибка озвучивания. Попытка учтена.' :
+        error.code === 'listen_limit' ? 'Лимит прослушиваний исчерпан.' : 'Прослушивание недоступно.');
     }
   }
   signal.addEventListener('abort', stop, { once: true });
@@ -55,7 +65,7 @@ export function listeningPlayer({ attemptId, task, signal, onChange, speech = wi
   return { play, stop };
 }
 
-export function createListening(attemptId, task, signal) {
+export function createListening(attemptId, taskId, task, signal) {
   if (!task.listen) return null;
   const box = document.createElement('section');
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
@@ -66,7 +76,7 @@ export function createListening(attemptId, task, signal) {
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const player = listeningPlayer({
-    attemptId, task, signal,
+    attemptId, taskId, task, signal,
     onChange({ left, pending, speaking, message }) {
       button.disabled = pending || (!speaking && !left);
       button.textContent = speaking ? 'Остановить' : 'Прослушать';

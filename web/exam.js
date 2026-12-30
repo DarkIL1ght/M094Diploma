@@ -2,6 +2,7 @@ import { createApi } from './api.js';
 import { createCalculator } from './calculator.js';
 import { createButton, createModal } from './components.js';
 import { pageLink } from './layout.js';
+import { createListening } from './listening.js';
 import { questionCard } from './quiz.js';
 import { withSession } from './study.js';
 
@@ -67,7 +68,8 @@ export function clockText(seconds) {
 }
 
 function exam(body, data, path, signal) {
-  const resultUrl = link(data.id) + '/result';
+  const attemptId = data.id;
+  const resultUrl = link(attemptId) + '/result';
   if (data.status !== 'active') return location.replace(resultUrl);
   if (!data.tasks.length) return body.append(el('p', 'В варианте нет заданий.'));
   const clock = el('strong', '', 'exam-clock');
@@ -104,6 +106,7 @@ function exam(body, data, path, signal) {
   let deadline;
   let closed = false;
   let busy = false;
+  let taskController;
   const buttons = new Map();
   function sync(seconds) {
     deadline = window.performance.now() + seconds * 1000;
@@ -121,6 +124,7 @@ function exam(body, data, path, signal) {
   function expire() {
     if (closed || signal.aborted) return;
     closed = true;
+    taskController?.abort();
     storePending(null);
     clearInterval(timer);
     lock(true);
@@ -194,11 +198,16 @@ function exam(body, data, path, signal) {
     try {
       const data = await api.request(url, { signal });
       if (closed || signal.aborted) return;
+      taskController?.abort();
+      taskController = new AbortController();
       render(data, url, task.id);
       extras.replaceChildren();
       const calculator = createCalculator(data);
       if (calculator) extras.append(calculator);
-      if (data.listen) extras.append(el('p', 'Аудиоплеер пока недоступен.'));
+      const player = createListening(
+        attemptId, task.id, data, globalThis.AbortSignal.any([signal, taskController.signal]),
+      );
+      if (player) extras.append(player);
       buttons.get(current)?.removeAttribute('aria-current');
       current = task.id;
       buttons.get(current).setAttribute('aria-current', 'step');
