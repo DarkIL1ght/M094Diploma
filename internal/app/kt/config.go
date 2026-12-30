@@ -93,6 +93,28 @@ const (
 	scoringPartial = "multi_partial"   // одна ошибка (пропущен верный или выбран лишний) — 1 балл
 )
 
+// scaled — порог для неполного варианта: threshold × got / full, с округлением вверх, чтобы планка не стала ниже
+// пропорции. got >= full (вариант полный) — порог прежний. Целочисленно, без float.
+func scaled(threshold, got, full int) int {
+	if full <= 0 || got >= full {
+		return threshold
+	}
+	return (threshold*got + full - 1) / full
+}
+
+// thresholds — пороги блоков и проходной балл направления для варианта, где в блоках tasks заданий. Порог блока
+// масштабируется по числу заданий (баллы за задание в блоке одинаковые), проходной балл — по реальному максимуму.
+func (c Config) thresholds(t Track, tasks map[string]int) (blocks map[string]int, pass int) {
+	blocks = map[string]int{}
+	maxPoints := 0
+	for _, id := range t.Blocks {
+		b := c.Blocks[id]
+		blocks[id] = scaled(b.Threshold, tasks[id], b.Tasks)
+		maxPoints += tasks[id] * b.PointsPerTask
+	}
+	return blocks, scaled(t.Pass, maxPoints, t.MaxPoints)
+}
+
 // Points — баллы за задание блока. Без ответа — 0: пустой ответ не считается «пропущен один верный».
 func (b Block) Points(selected, correct []string) int {
 	if len(selected) == 0 {
