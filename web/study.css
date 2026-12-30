@@ -56,7 +56,9 @@
 .lesson-tools { display: grid; gap: .65rem; }
 .lesson-tools [aria-pressed=true] { background: var(--color-status-success); color: var(--color-text-inverse); }
 .lesson.is-focused { grid-template-columns: minmax(0, 1fr); max-width: 49rem; }
-.is-focused .lesson-toc, .is-focused .lesson-tools { display: none; }
+.is-focused .lesson-toc, .is-focused .toc-open, .is-focused .lesson-tools { display: none; }
+.lesson dialog .lesson-toc { border: 0; padding: 0; margin-top: 1rem; }
+.lesson dialog .lesson-toc summary { display: none; }
 @media (min-width: 1024px) {
   .lesson { grid-template-columns: minmax(13rem, 1fr) minmax(0, 3.3fr) 13rem; }
   .lesson-toc, .lesson-tools { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; }

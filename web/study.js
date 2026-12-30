@@ -2,6 +2,7 @@ import { createApi } from './api.js';
 import { createButton, createSkeleton } from './components.js';
 import { pageLink } from './layout.js';
 import { renderLesson } from './lesson-markdown.js';
+import { mobileLesson } from './mobile-lesson.js';
 
 const api = createApi();
 const statusText = { not_started: 'Не начато', in_progress: 'В процессе', done: 'Изучено', gap: 'Нужно повторить' };
@@ -171,6 +172,7 @@ function lesson(page, section, topic, signal) {
   }, { signal });
   center.append(toolbar, heading, text, nav);
   page.replaceChildren(toc, center, tools);
+  mobileLesson(page, toc, text, previous, next, signal);
   page.dataset.sectionId = section.id;
   if (restoreFocus) heading.focus({ preventScroll: true });
 }
