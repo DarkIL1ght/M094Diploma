@@ -17,13 +17,14 @@ export function startTest(label, options, signal) {
   const status = node('p');
   status.setAttribute('role', 'status');
   start.onclick = async () => {
+    if (start.disabled) return;
     const json = typeof options === 'function' ? options() : options;
     if (!json) return;
     start.disabled = true;
     status.textContent = 'Загрузка…';
     try {
       const attempt = await api.request('/api/tests', { method: 'POST', json, signal });
-      if (!signal.aborted) location.assign('/test/' + encodeURIComponent(attempt.id));
+      if (!signal.aborted) location.assign('/test/' + encodeURIComponent(attempt.id) + (attempt.resumed ? '?resumed=1' : ''));
     } catch (error) {
       if (signal.aborted) return;
       start.disabled = false;
@@ -48,7 +49,11 @@ export function questionCard(question, selected, save, review) {
   field.append(node('legend', question.kind === 'single' ? 'Выберите один ответ' : 'Выберите несколько ответов'));
   if (question.shared_material) field.append(renderLesson(question.shared_material.body_md));
   field.append(renderLesson(question.text_md));
-  if (question.code) field.append(node('pre', question.code.source));
+  if (question.code) {
+    const pre = node('pre');
+    pre.append(node('code', question.code.source));
+    field.append(pre);
+  }
   for (const option of question.options) {
     const label = node('label');
     const input = node('input');
@@ -101,7 +106,11 @@ function activeTest(body, data, path, signal) {
         });
         data.answers[question.id] = answers;
         status.textContent = 'Ответ сохранён';
-      } catch {
+      } catch (error) {
+        if (error.code === 'attempt_finished' && !signal.aborted) {
+          location.replace(path.replace('/api/tests/', '/test/') + '/result');
+          return;
+        }
         status.textContent = 'Не удалось сохранить ответ. Выберите вариант ещё раз.';
       }
       if (signal.aborted) return;
@@ -132,7 +141,7 @@ function activeTest(body, data, path, signal) {
     lock();
     try {
       await api.request(path + '/finish', { method: 'POST', signal });
-      if (!signal.aborted) location.replace(location.pathname + '/result');
+      if (!signal.aborted) location.replace(path.replace('/api/tests/', '/test/') + '/result');
     } catch {
       status.textContent = 'Не удалось завершить тест. Повторите попытку.';
       show();
@@ -151,8 +160,14 @@ export function quizView(route, id, signal) {
   page.append(title, body, pageLink('/learn', 'К предметам'));
   async function load() {
     if (route.path.endsWith('/review')) {
-      const { items } = await api.request(path + '/review', { signal });
+      const onlyMistakes = new URLSearchParams(location.search).get('only_mistakes') === 'true';
+      const filters = onlyMistakes ? '?only_mistakes=true' : '';
+      const { items } = await api.request(path + '/review' + filters, { signal });
+      if (signal.aborted) return;
       body.replaceChildren();
+      body.append(onlyMistakes ? pageLink(link + '/review', 'Все ответы') :
+        pageLink(link + '/review?only_mistakes=true', 'Только ошибки'));
+      if (!items.length) body.append(node('p', 'Нет ответов для разбора.'));
       for (const item of items) {
         body.append(node('h2', 'Вопрос ' + item.number + (item.is_correct ? ' · Верно' : ' · Неверно')),
           questionCard(item.question, item.selected, null, item));
@@ -162,14 +177,25 @@ export function quizView(route, id, signal) {
     const data = await api.request(path, { signal });
     if (signal.aborted) return;
     title.textContent = data.title;
+    if (data.mode === 'mixed' || data.mode === 'mistakes') {
+      const back = page.lastElementChild;
+      back.href = '/practice/' + data.mode;
+      back.textContent = 'К практике';
+    }
     body.replaceChildren();
     if (data.status === 'finished') {
       const result = await api.request(path + '/finish', { method: 'POST', signal });
+      if (signal.aborted) return;
       body.append(node('h2', 'Верно ' + result.correct + ' из ' + result.total),
         node('p', 'Время: ' + result.time_seconds + ' с'), pageLink(link + '/review', 'Разбор ответов'));
     } else if (!route.exam) body.append(pageLink(link, 'Продолжить тест'));
     else if (!data.questions.length) body.textContent = 'Нет вопросов для этой темы.';
-    else activeTest(body, data, path, signal);
+    else {
+      if (new URLSearchParams(location.search).get('resumed') === '1') {
+        body.append(node('p', 'Продолжен незавершённый тест.'));
+      }
+      activeTest(body, data, path, signal);
+    }
   }
   load().catch(() => {
     if (!signal.aborted) body.textContent = 'Тест недоступен. Проверьте сессию или повторите попытку позже.';

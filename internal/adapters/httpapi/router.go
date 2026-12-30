@@ -8,15 +8,21 @@ import (
 
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/middleware"
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/respond"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/kt"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/practice"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/session"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 )
 
 // Deps — зависимости HTTP-слоя. Пустое поле отключает соответствующие маршруты.
 type Deps struct {
-	Sessions   *session.Service // анонимные сессии (B-03)
-	Study      *study.Service   // «Учёба» (B-05); работает только вместе с сессиями
-	TrustProxy bool             // доверять X-Forwarded-* от обратного прокси
+	Sessions   *session.Service  // анонимные сессии (B-03)
+	Study      *study.Service    // «Учёба» (B-05); работает только вместе с сессиями
+	Quiz       *quiz.Service     // тесты (B-06); работает только вместе с сессиями
+	Practice   *practice.Service // «Практика» (B-07); работает только вместе с сессиями
+	KT         *kt.Service       // пробный КТ (B-08); работает только вместе с сессиями
+	TrustProxy bool              // доверять X-Forwarded-* от обратного прокси
 }
 
 // NewRouter собирает обработчик сервера. Порядок обёрток снаружи внутрь: идентификатор запроса,
@@ -29,6 +35,15 @@ func NewRouter(log *slog.Logger, d Deps) http.Handler {
 		sessions.Routes(mux)
 		if d.Study != nil {
 			NewStudy(d.Study, log).Routes(mux, sessions.Require)
+		}
+		if d.Quiz != nil {
+			NewTests(d.Quiz, log).Routes(mux, sessions.Require)
+		}
+		if d.Practice != nil {
+			NewPractice(d.Practice, log).Routes(mux, sessions.Require)
+		}
+		if d.KT != nil {
+			NewKT(d.KT, log).Routes(mux, sessions.Require)
 		}
 	}
 	mux.HandleFunc("/", notFound) // всё, что не нашлось: JSON по контракту вместо текста
