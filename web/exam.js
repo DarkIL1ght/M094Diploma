@@ -205,7 +205,7 @@ function exam(body, data, path, signal) {
       const calculator = createCalculator(data);
       if (calculator) extras.append(calculator);
       const player = createListening(
-        attemptId, task.id, data, globalThis.AbortSignal.any([signal, taskController.signal]),
+        attemptId, task.id, data, globalThis.AbortSignal.any([signal, taskController.signal]), expire,
       );
       if (player) extras.append(player);
       buttons.get(current)?.removeAttribute('aria-current');

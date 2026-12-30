@@ -29,13 +29,16 @@ test('аудирование B-08 учитывает два серверных �
   const listenUrl = url + '/tasks/' + audioTask.id + '/listen';
   const play = page.getByRole('button', { name: 'Прослушать', exact: true });
   await page.getByRole('button', { name: 'Задание ' + audioTask.position + ', без ответа', exact: true }).click();
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(play).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.evaluate(() => { window.audioVoices = [{ lang: 'ru-RU' }]; });
   await play.click();
   await expect(page.getByText(/голос для озвучивания недоступен/)).toBeVisible();
   await expect(page.getByText(/прослушиваний: 2/)).toBeVisible();
-  const enableVoice = () => page.evaluate(lang => {
-    window.audioVoices = [{ lang, localService: true }];
-  }, audioTask.lang);
-  await enableVoice();
+  await page.evaluate(() => { window.audioVoices = []; });
   await play.click();
   await expect(page.getByText(/прослушиваний: 1/)).toBeVisible();
   expect(await page.evaluate(() => window.audioCalls)).toEqual(['speak']);
@@ -46,7 +49,7 @@ test('аудирование B-08 учитывает два серверных �
   await expect(page.getByText(/прослушиваний: 1/)).toBeVisible();
   await page.reload();
   await expect(page.getByText(/прослушиваний: 1/)).toBeVisible();
-  await enableVoice();
+  await page.evaluate(lang => { window.audioVoices = [{ lang, localService: true }]; }, audioTask.lang);
   await play.click();
   await page.getByRole('button', { name: 'Остановить', exact: true }).click();
   await expect(play).toBeDisabled();
