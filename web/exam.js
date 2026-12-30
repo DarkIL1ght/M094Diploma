@@ -1,4 +1,5 @@
 import { createApi } from './api.js';
+import { createCalculator } from './calculator.js';
 import { createButton, createModal } from './components.js';
 import { pageLink } from './layout.js';
 import { questionCard } from './quiz.js';
@@ -53,7 +54,8 @@ function instructions(body, config, direction, signal) {
         feedback.replaceChildren(pageLink(link(error.details.attempt_id), 'Продолжить текущую попытку'));
       } else {
         start.disabled = false;
-        feedback.textContent = 'Не удалось начать КТ. Попробуйте позже.';
+        feedback.textContent = error.code === 'no_questions' ? 'Для этого направления пока нет вопросов.' :
+          'Не удалось начать КТ. Попробуйте позже.';
       }
     }
   };
@@ -80,9 +82,25 @@ function exam(body, data, path, signal) {
   const status = el('p');
   status.setAttribute('role', 'status');
   const question = el('div');
+  const extras = el('div');
+  const retry = createButton('Повторить сохранение', { variant: 'secondary' });
+  retry.hidden = true;
   const selectionKey = 'kt-position-' + data.id;
+  const pendingKey = 'kt-pending-' + data.id;
   let current;
-  try { current = sessionStorage.getItem(selectionKey); } catch { /* Хранилище может быть отключено. */ }
+  let pending;
+  try {
+    current = sessionStorage.getItem(selectionKey);
+    pending = JSON.parse(sessionStorage.getItem(pendingKey));
+  } catch { /* Хранилище может быть отключено. */ }
+  if (!data.tasks.some(task => task.id === pending?.taskId)) pending = null;
+  function storePending(change) {
+    pending = change;
+    try {
+      if (change) sessionStorage.setItem(pendingKey, JSON.stringify(change));
+      else sessionStorage.removeItem(pendingKey);
+    } catch { /* Черновик остаётся в памяти до ухода со страницы. */ }
+  }
   let deadline;
   let closed = false;
   let busy = false;
@@ -92,13 +110,18 @@ function exam(body, data, path, signal) {
   }
   function lock(value) {
     busy = value;
-    finish.disabled = value;
-    for (const button of buttons.values()) button.disabled = value;
-    question.inert = value;
+    const blocked = value || !!pending;
+    finish.disabled = blocked;
+    for (const button of buttons.values()) button.disabled = blocked;
+    question.inert = blocked;
+    extras.inert = blocked;
+    retry.disabled = value;
+    retry.hidden = !pending || value || closed;
   }
   function expire() {
     if (closed || signal.aborted) return;
     closed = true;
+    storePending(null);
     clearInterval(timer);
     lock(true);
     confirm.close();
@@ -119,7 +142,7 @@ function exam(body, data, path, signal) {
       (task.flagged ? ', вернуться' : ''));
   }
 
-  function render(task, url) {
+  function render(task, url, taskId) {
     const flag = createButton(task.flagged ? 'Снять отметку' : 'Вернуться позже', { variant: 'secondary' });
     const clear = createButton('Снять ответ', { variant: 'ghost' });
     clear.disabled = !task.selected.length;
@@ -128,19 +151,19 @@ function exam(body, data, path, signal) {
     const title = el('h2', 'Задание ' + task.position + ' · ' + (blocks[task.block] ?? task.block));
     title.tabIndex = -1;
     question.replaceChildren(title, questionCard(task, task.selected, selected => save({ selected })), controls);
-    if (task.listen) question.prepend(el('p', 'Аудиоплеер пока недоступен.'));
     flag.onclick = () => save({ flagged: !task.flagged });
     clear.onclick = () => save({ selected: [] });
 
     async function save(json) {
       if (busy || closed) return;
-      const focused = document.activeElement;
-      const option = focused?.value;
+      const option = document.activeElement?.value;
+      storePending({ taskId, json });
       lock(true);
       status.textContent = 'Сохранение…';
       try {
         const saved = await api.request(url + '/answer', { method: 'PUT', json, signal });
         if (closed || signal.aborted) return;
+        storePending(null);
         update(saved.task);
         sync(saved.remaining_seconds);
         tick();
@@ -148,15 +171,19 @@ function exam(body, data, path, signal) {
         if (json.selected) task.selected = json.selected;
         status.textContent = 'Сохранено';
       } catch (error) {
+        if (closed || signal.aborted) return;
         if (['attempt_expired', 'attempt_finished'].includes(error.code)) return expire();
-        status.textContent = 'Изменение не сохранено. Повторите после восстановления связи.';
+        if (error.kind !== 'network' && error.status < 500) storePending(null);
+        status.textContent = pending ? 'Изменение ожидает отправки. Повторите после восстановления связи.' :
+          'Сервер отклонил изменение. Выберите ответ ещё раз.';
       }
       if (closed || signal.aborted) return;
       lock(false);
-      render(task, url);
+      render(task, url, taskId);
       const input = Array.from(question.querySelectorAll('input')).find(item => item.value === option);
-      (input || question.querySelector('button')).focus({ preventScroll: true });
+      (pending ? retry : input || question.querySelector('button')).focus({ preventScroll: true });
     }
+    retry.onclick = () => save(pending.json);
   }
 
   async function open(task) {
@@ -167,18 +194,25 @@ function exam(body, data, path, signal) {
     try {
       const data = await api.request(url, { signal });
       if (closed || signal.aborted) return;
-      render(data, url);
+      render(data, url, task.id);
+      extras.replaceChildren();
+      const calculator = createCalculator(data);
+      if (calculator) extras.append(calculator);
+      if (data.listen) extras.append(el('p', 'Аудиоплеер пока недоступен.'));
       buttons.get(current)?.removeAttribute('aria-current');
       current = task.id;
       buttons.get(current).setAttribute('aria-current', 'step');
       try { sessionStorage.setItem(selectionKey, current); } catch { /* Сервер хранит ответы. */ }
-      status.textContent = '';
-    } catch {
-      status.textContent = 'Не удалось загрузить задание. Выберите номер ещё раз.';
+      status.textContent = pending ? 'Есть неотправленное изменение.' : '';
+    } catch (error) {
+      if (['attempt_expired', 'attempt_finished'].includes(error.code)) return expire();
+      status.textContent = 'Не удалось загрузить задание.';
+      retry.onclick = () => open(task);
     }
     if (!closed && !signal.aborted) {
       lock(false);
-      if (current === task.id) question.querySelector('h2')?.focus();
+      if (pending) retry.focus();
+      else if (current === task.id) question.querySelector('h2')?.focus();
     }
   }
 
@@ -190,7 +224,11 @@ function exam(body, data, path, signal) {
     buttons.set(task.id, button);
     update(task);
   }
-  body.append(bar, warning, el('p', '✓ Ответ есть · ⚑ Вернуться'), grid, status, question, confirm);
+  if (data.partial) body.append(el('p', 'Неполный вариант. Часть заданий недоступна.'));
+  body.append(bar, warning, el('p', '✓ Ответ есть · ⚑ Вернуться'), grid, status, retry, question, extras, confirm);
+  window.addEventListener('online', () => {
+    if (pending && !busy && !closed) retry.click();
+  }, { signal });
   finish.onclick = () => confirm.showModal();
   confirm.onclose = async () => {
     if (signal.aborted || closed || confirm.returnValue !== 'confirm') return;
@@ -208,10 +246,11 @@ function exam(body, data, path, signal) {
   const timer = setInterval(tick, 1000);
   signal.addEventListener('abort', () => clearInterval(timer), { once: true });
   tick();
-  open(data.tasks.find(task => task.id === current) ?? data.tasks[0]);
+  open(data.tasks.find(task => task.id === (pending?.taskId ?? current)) ?? data.tasks[0]);
 }
 
 function result(body, data) {
+  if (data.partial) body.append(el('p', 'Результат неполного варианта.'));
   body.append(el('h2', data.total + ' из ' + data.max_points + (data.passed ? ' · Порог пройден' : ' · Порог не пройден')),
     el('p', 'Проходной балл: ' + data.pass_points));
   if (data.previous_total != null) body.append(el('p', 'Предыдущая попытка: ' + data.previous_total));
@@ -245,7 +284,8 @@ export function examView(route, params, signal) {
           (item.passed == null ? '' : item.passed ? ' · Порог пройден' : ' · Порог не пройден');
         const row = el('div', null, 'topic');
         row.append(pageLink(link(item.id) + (item.active ? '' : '/result'),
-          item.started_at.slice(0, 10) + ' · ' + (item.track === 'profile' ? 'Профильная' : 'Научно-педагогическая') + ' · ' + label));
+          item.started_at.slice(0, 10) + ' · ' + (item.track === 'profile' ? 'Профильная' : 'Научно-педагогическая') +
+          ' · ' + label + (item.partial ? ' · Неполный вариант' : '')));
         body.append(row);
       }
     } else if (!params.attemptId) instructions(body, data, params.direction, signal);

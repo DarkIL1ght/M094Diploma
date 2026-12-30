@@ -3,6 +3,57 @@ import { readFileSync } from 'node:fs';
 
 const config = JSON.parse(readFileSync(new URL('../content/exam_config.json', import.meta.url), 'utf8'));
 
+for (const track of ['profile', 'research']) {
+  test('B-08: реальный пробный КТ, направление ' + track, async ({ page }) => {
+    await page.goto('/kt/new/' + track);
+    await expect(page.getByText(config.tracks[track].title, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Начать КТ' }).click();
+    await expect(page.getByRole('timer')).toBeVisible();
+    const attemptURL = new URL(page.url()).pathname;
+    const answer = page.locator('.question-card input').first();
+    await answer.waitFor();
+    const calculator = page.getByRole('button', { name: 'Калькулятор', exact: true });
+    await expect(calculator).toHaveCount(track === 'profile' ? 1 : 0);
+    await expect(page.locator('.site-header')).toBeHidden();
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('.search-dialog')).toBeHidden();
+    await expect(page.locator('main a[href^="/ai"]')).toHaveCount(0);
+    if (track === 'profile') {
+      await page.route('**/api/kt/attempts/*/tasks/*/answer', route => route.abort(), { times: 1 });
+      await answer.check();
+      await expect(page.getByRole('button', { name: 'Повторить сохранение' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Завершить КТ' })).toBeDisabled();
+      await page.reload();
+      await page.getByRole('button', { name: 'Повторить сохранение' }).click();
+      await expect(page.getByText('Сохранено', { exact: true })).toBeVisible();
+    } else {
+      await answer.check();
+      await expect(page.getByText('Сохранено', { exact: true })).toBeVisible();
+    }
+    await page.reload();
+    await expect(answer).toBeChecked();
+    await page.locator('.question-card input').nth(1).check();
+    await expect(page.getByText('Сохранено', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Вернуться позже' }).click();
+    await expect(page.getByRole('button', { name: 'Снять отметку' })).toBeVisible();
+    await page.goto('/kt/new/' + track);
+    await page.getByRole('button', { name: 'Начать КТ' }).click();
+    await page.getByRole('link', { name: 'Продолжить текущую попытку' }).click();
+    await expect(page).toHaveURL(attemptURL);
+    await expect(page.locator('.question-card input').nth(1)).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Снять отметку' })).toBeVisible();
+    await page.getByRole('button', { name: 'Завершить КТ', exact: true }).click();
+    await page.getByRole('button', { name: 'Подтвердить' }).click();
+    await expect(page).toHaveURL(attemptURL + '/result');
+    const result = await (await page.request.get('/api' + attemptURL.replace('/kt/', '/kt/attempts/') + '/result')).json();
+    await expect(page.getByText(result.total + ' из ' + result.max_points, { exact: false })).toBeVisible();
+    await page.getByRole('link', { name: 'Разбор', exact: true }).click();
+    await expect(page.locator('.question-card').first()).toBeVisible();
+    await page.getByRole('link', { name: 'К истории КТ' }).click();
+    await expect(page.locator('main a[href$="/result"]')).toHaveCount(1);
+  });
+}
+
 test('КТ по контракту: выбор, сетка, восстановление, подтверждение и результат', async ({ page }) => {
   const tasks = [1, 2].map(position => ({
     position, block: 'algorithms', id: 'task-' + position, answered: false, flagged: false,
