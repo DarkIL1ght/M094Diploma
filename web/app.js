@@ -3,6 +3,7 @@ import { startRouter } from './router.js';
 import { createView } from './views.js';
 import { studyView } from './study.js';
 import { setupSearch } from './search.js';
+import { quizView } from './quiz.js';
 
 const showPage = createLayout(document.querySelector('#app'));
 const resetSearch = setupSearch(document.querySelector('.header-inner'));
@@ -13,8 +14,9 @@ startRouter(({ route, params }, { focus = true } = {}) => {
   resetSearch();
   currentPage = new AbortController();
   document.title = `${route.title} · ExamPrep`;
-  const view = route.path?.startsWith('/learn')
-    ? studyView(params, currentPage.signal)
-    : createView(route, params);
+  let view;
+  if (route.path?.startsWith('/learn')) view = studyView(params, currentPage.signal);
+  else if (route.path?.startsWith('/test/')) view = quizView(route, params.attemptId, currentPage.signal);
+  else view = createView(route, params);
   showPage(route, view, focus);
 });
