@@ -10,6 +10,8 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY migrations ./migrations
+# формат КТ встроен в бинарник (content/embed.go); seed здесь не нужен — его правка не пересобирает сервер
+COPY content/embed.go content/exam_config.json ./content/
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
 
