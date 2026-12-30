@@ -38,6 +38,21 @@ test('поиск с клавиатуры и переход к разделу', a
   await expect(page.locator('article')).toBeVisible();
 });
 
+test('Escape закрывает заполненный поиск и восстанавливает фокус', async ({ page }) => {
+  await page.goto('/learn/algorithms/alg-1/alg-1-s1');
+  const trigger = page.getByRole('button', { name: /Поиск/ });
+  await trigger.focus();
+  await page.keyboard.press('Control+k');
+  const field = page.getByRole('searchbox');
+  await field.fill('сортировка');
+  await expect(page.locator('.search-results a').first()).toBeVisible();
+  await field.press('Escape');
+  await expect(field).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(/alg-1-s2$/);
+});
+
 test('мобильное оглавление, нижняя навигация и возврат фокуса', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/learn/algorithms/alg-1/alg-1-s1');
