@@ -40,6 +40,17 @@
 .lesson > * { min-width: 0; }
 .lesson-center { padding: clamp(1rem, 3vw, 3rem); }
 .lesson-bar, .lesson-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+.lesson-breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  font-size: .9rem;
+}
+.lesson-breadcrumbs li + li::before { content: '›' / ''; margin-inline-end: .75rem; }
+.is-focused .lesson-breadcrumbs { display: none; }
 .lesson-nav { border-top: 1px solid var(--panel-border); padding-top: 1rem; margin-top: 2rem; }
 .lesson-text { font-size: 1.05rem; line-height: 1.75; }
 .lesson-text h2, .lesson-text h3 { margin: 1.6rem 0 .6rem; line-height: 1.3; }

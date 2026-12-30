@@ -1,5 +1,5 @@
 import { createApi } from './api.js';
-import { createButton, createSkeleton } from './components.js';
+import { createButton, createSkeleton, createToastRegion } from './components.js';
 import { pageLink } from './layout.js';
 import { renderLesson } from './lesson-markdown.js';
 
@@ -113,6 +113,16 @@ function lesson(page, section, topic, signal) {
   focus.onclick = () => setFocus(!focused);
   const index = section.toc.findIndex(item => item.id === section.id);
   const toolbar = el('div', null, 'lesson-bar');
+  const breadcrumbs = el('nav', null, 'lesson-breadcrumbs');
+  breadcrumbs.setAttribute('aria-label', 'Путь к уроку');
+  const trail = el('ol');
+  for (const part of [pageLink('/learn', 'Учёба'),
+    pageLink(studyPath(section.subject), 'Темы предмета'), el('span', topic.title)]) {
+    const crumb = el('li');
+    crumb.append(part);
+    trail.append(crumb);
+  }
+  breadcrumbs.append(trail);
   toolbar.append(el('small', 'Раздел ' + (index + 1) + ' из ' + links.length), focus);
   const heading = page.querySelector('h1');
   const restoreFocus = document.activeElement === heading;
@@ -121,6 +131,8 @@ function lesson(page, section, topic, signal) {
   const mark = createButton('');
   const message = el('div');
   message.setAttribute('role', 'status');
+  const toast = createToastRegion();
+  let currentToast;
   function update() {
     mark.textContent = section.studied ? '✓ Изучено' : 'Отметить изученным';
     mark.setAttribute('aria-pressed', String(section.studied));
@@ -144,7 +156,13 @@ function lesson(page, section, topic, signal) {
       if (signal.aborted) return;
       section.studied = result.studied;
       update();
-      message.textContent = section.studied ? 'Раздел изучен' : 'Отметка снята';
+      message.textContent = '';
+      currentToast?.remove();
+      currentToast = toast.show({
+        title: section.studied ? 'Раздел изучен' : 'Отметка снята',
+        message: section.title,
+        tone: 'success',
+      });
     } catch (error) {
       if (!signal.aborted) message.textContent = error.status === 401
         ? 'Сессия истекла. Обновите страницу.' : 'Отметка не сохранена. Повторите попытку.';
@@ -152,7 +170,7 @@ function lesson(page, section, topic, signal) {
       mark.disabled = false;
     }
   };
-  tools.append(mark, message);
+  tools.append(mark, message, toast.region);
   const nav = el('nav', null, 'lesson-nav');
   nav.setAttribute('aria-label', 'Навигация по разделам');
   const previous = section.prev_section_id && pageLink(path(section.prev_section_id), '← Назад');
@@ -169,7 +187,7 @@ function lesson(page, section, topic, signal) {
       link.click();
     }
   }, { signal });
-  center.append(toolbar, heading, text, nav);
+  center.append(breadcrumbs, toolbar, heading, text, nav);
   page.replaceChildren(toc, center, tools);
   page.dataset.sectionId = section.id;
   if (restoreFocus) heading.focus({ preventScroll: true });
