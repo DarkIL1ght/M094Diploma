@@ -1,3 +1,13 @@
+.calculator-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-8, 8px);
+  margin-block: 1rem;
+}
+.calculator-keys button:last-child { grid-column: 1 / -1; }
+.ui-modal:has(.calculator-keys) { max-width: min(24rem, 95vw); }
+.ui-modal:has(.calculator-keys) output { display: block; margin-top: .5rem; min-height: 1.5rem; }
+
 :root {
   --component-surface: var(--panel-background, var(--color-surface-default, #fff));
   --component-text: var(--text, var(--color-text-primary, #27272a));

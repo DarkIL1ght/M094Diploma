@@ -1,10 +1,24 @@
 import { createLayout } from './layout.js';
 import { startRouter } from './router.js';
 import { createView } from './views.js';
+import { examView } from './exam.js';
+import { studyView } from './study.js';
+import { setupSearch } from './search.js';
+import { quizView } from './quiz.js';
 
 const showPage = createLayout(document.querySelector('#app'));
+const resetSearch = setupSearch(document.querySelector('.header-inner'));
 
+let currentPage;
 startRouter(({ route, params }, { focus = true } = {}) => {
+  currentPage?.abort();
+  resetSearch();
+  currentPage = new AbortController();
   document.title = `${route.title} · ExamPrep`;
-  showPage(route, createView(route, params), focus);
+  let view;
+  if (route.path?.startsWith('/learn')) view = studyView(params, currentPage.signal);
+  else if (route.section === 'kt') view = examView(route, params, currentPage.signal);
+  else if (route.path?.startsWith('/test/')) view = quizView(route, params.attemptId, currentPage.signal);
+  else view = createView(route, params);
+  showPage(route, view, focus);
 });

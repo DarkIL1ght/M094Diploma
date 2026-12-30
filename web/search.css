@@ -1,0 +1,33 @@
+.header-inner .search-trigger { margin-left: auto; gap: .6rem; }
+.header-inner .account-nav { margin-left: 0; }
+.search-trigger kbd { border: 1px solid var(--panel-border); padding: 2px 5px; border-radius: var(--radius-xs); }
+.search-dialog {
+  width: min(42rem, 94vw);
+  max-height: 80dvh;
+  padding: 1.25rem;
+  background: var(--panel-background);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+}
+.search-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.search-dialog > button { position: absolute; top: .6rem; right: 1rem; }
+.search-dialog .ui-field { gap: 1rem; }
+.search-dialog p, .search-results small { color: var(--description); }
+.search-results a {
+  display: grid;
+  gap: .3rem;
+  padding: .9rem;
+  line-height: 1.45;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--panel-border);
+}
+.search-results a:hover, .search-results a:focus { background: var(--hover); }
+@media (max-width: 1199px) {
+  .search-trigger kbd { display: none; }
+  .header-inner { gap: .5rem; padding-inline: .75rem; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .desktop-nav a, .account-nav a { padding-inline: .3rem; }
+}

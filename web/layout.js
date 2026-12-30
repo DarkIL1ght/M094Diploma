@@ -35,6 +35,12 @@ export function pageLink(href, label) {
 function createNavigation(container, items) {
   const entries = items.map(([href, label, section]) => {
     const link = pageLink(href, label);
+    if (container.classList.contains('mobile-nav')) {
+      const icon = document.createElement('span');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.style.mask = `url('/assets/icons/${section}.svg') center / contain no-repeat`;
+      link.prepend(icon);
+    }
     container.append(link);
     return { href, section, link };
   });
