@@ -1,6 +1,7 @@
 import { profileView } from './profile.js';
 import { createLayout } from './layout.js';
 import { startRouter } from './router.js';
+import { planView } from './plan.js';
 import { createView } from './views.js';
 import { examView } from './exam.js';
 import { studyView } from './study.js';
@@ -21,6 +22,10 @@ startRouter(({ route, params }, { focus = true } = {}) => {
     return showPage(route, profileView(route, currentPage.signal), focus);
   }
   currentPage = new AbortController();
+  if (route.section === 'plan') {
+    document.title = `${route.title} · ExamPrep`;
+    return showPage(route, planView(route, currentPage.signal), focus);
+  }
   document.title = `${route.title} · ExamPrep`;
   let view;
   if (route.path?.startsWith('/learn')) view = studyView(params, currentPage.signal);
