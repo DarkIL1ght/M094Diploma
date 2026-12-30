@@ -1,11 +1,12 @@
 (() => {
   const root = document.documentElement;
-  const accentOptions = document.getElementById('accent-options').content.querySelectorAll('option');
+  const accentOptions = document.getElementById('accent-options')?.content?.querySelectorAll('option') ?? [];
   const accentColors = new Map(Array.from(accentOptions, (option) => [option.value, option.dataset.color]));
   const accentIds = new Map(Array.from(accentColors, ([id, color]) => [color, id]));
   const choices = {
     theme: ['system', 'light', 'dark'],
-    accent: [...accentColors.keys()],
+    ...(accentColors.size ? { accent: [...accentColors.keys()] } : {}),
+    background: ['plain', 'dots', 'ruled', 'brackets'],
   };
 
   function applyPreference(name, value) {

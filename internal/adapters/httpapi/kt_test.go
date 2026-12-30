@@ -145,7 +145,8 @@ func TestKTRoutesFollowContract(t *testing.T) {
 	}
 }
 
-// Вопросов меньше нормы: partial есть у попытки, в истории, в итоге и у блока, максимум — по заданиям варианта.
+// Вопросов меньше нормы: partial есть у попытки, в истории, в итоге и у блока, максимум — по заданиям варианта,
+// пороги пропорциональны: блок ⌈7×1/20⌉ = 1, проходной ⌈30×2/70⌉ = 1.
 func TestKTPartial(t *testing.T) {
 	q := quiz.Question{ID: "db-1", Subject: "databases", TopicID: "db", Kind: "single", TextMD: "?",
 		Options: []quiz.Option{{ID: "a", TextMD: "1"}, {ID: "b", TextMD: "2"}}}
@@ -160,7 +161,7 @@ func TestKTPartial(t *testing.T) {
 	}
 	res := getJSON(t, c, http.MethodPost, api+"/"+a["id"].(string)+"/finish", "", http.StatusOK)
 	b := items(t, res, "blocks")[1].(map[string]any)
-	if res["partial"] != true || res["max_points"] != 2.0 || b["partial"] != true || b["max"] != 2.0 || b["threshold"] != 7.0 {
+	if res["partial"] != true || res["max_points"] != 2.0 || b["partial"] != true || b["max"] != 2.0 || b["threshold"] != 1.0 || res["pass_points"] != 1.0 {
 		t.Fatalf("итог: %v", res)
 	}
 }
