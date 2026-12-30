@@ -20,7 +20,7 @@ for (const track of ['profile', 'research']) {
     await expect(page.locator('main a[href^="/ai"]')).toHaveCount(0);
     if (track === 'profile') {
       await page.route('**/api/kt/attempts/*/tasks/*/answer', route => route.abort(), { times: 1 });
-      await answer.check();
+      await answer.click();
       await expect(page.getByRole('button', { name: 'Повторить сохранение' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Завершить КТ' })).toBeDisabled();
       await page.reload();
