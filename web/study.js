@@ -1,5 +1,5 @@
 import { createApi } from './api.js';
-import { createButton, createSkeleton } from './components.js';
+import { createButton, createSkeleton, createToastRegion } from './components.js';
 import { pageLink } from './layout.js';
 import { renderLesson } from './lesson-markdown.js';
 import { mobileLesson } from './mobile-lesson.js';
@@ -88,7 +88,7 @@ function topicList(page, topics, signal) {
   }
 }
 
-function lesson(page, section, topic, signal) {
+function lesson(page, section, topic, subjectTitle, signal) {
   page.classList.add('lesson');
   const path = id => studyPath(section.subject, section.topic_id, id);
   const toc = el('details', null, 'lesson-toc');
@@ -115,6 +115,19 @@ function lesson(page, section, topic, signal) {
   focus.onclick = () => setFocus(!focused);
   const index = section.toc.findIndex(item => item.id === section.id);
   const toolbar = el('div', null, 'lesson-bar');
+  const breadcrumbs = el('nav', null, 'lesson-breadcrumbs');
+  breadcrumbs.setAttribute('aria-label', 'Путь к уроку');
+  const trail = el('ol');
+  const parts = [pageLink('/learn', 'Учёба')];
+  if (subjectTitle) parts.push(pageLink(studyPath(section.subject), subjectTitle));
+  parts.push(el('span', topic.title), el('span', section.title));
+  for (const part of parts) {
+    const crumb = el('li');
+    crumb.append(part);
+    trail.append(crumb);
+  }
+  trail.lastElementChild.setAttribute('aria-current', 'page');
+  breadcrumbs.append(trail);
   toolbar.append(el('small', 'Раздел ' + (index + 1) + ' из ' + links.length), focus);
   const heading = page.querySelector('h1');
   const restoreFocus = document.activeElement === heading;
@@ -123,6 +136,8 @@ function lesson(page, section, topic, signal) {
   const mark = createButton('');
   const message = el('div');
   message.setAttribute('role', 'status');
+  const toast = createToastRegion();
+  let currentToast;
   function update() {
     mark.textContent = section.studied ? '✓ Изучено' : 'Отметить изученным';
     mark.setAttribute('aria-pressed', String(section.studied));
@@ -146,7 +161,13 @@ function lesson(page, section, topic, signal) {
       if (signal.aborted) return;
       section.studied = result.studied;
       update();
-      message.textContent = section.studied ? 'Раздел изучен' : 'Отметка снята';
+      message.textContent = '';
+      currentToast?.remove();
+      currentToast = toast.show({
+        title: section.studied ? 'Раздел изучен' : 'Отметка снята',
+        message: section.title,
+        tone: 'success',
+      });
     } catch (error) {
       if (!signal.aborted) message.textContent = error.status === 401
         ? 'Сессия истекла. Обновите страницу.' : 'Отметка не сохранена. Повторите попытку.';
@@ -154,7 +175,7 @@ function lesson(page, section, topic, signal) {
       mark.disabled = false;
     }
   };
-  tools.append(mark, message, startTest('Проверить себя', { mode: 'topic', topic_id: topic.id }, signal));
+  tools.append(mark, message, toast.region, startTest('Проверить себя', { mode: 'topic', topic_id: topic.id }, signal));
   const nav = el('nav', null, 'lesson-nav');
   nav.setAttribute('aria-label', 'Навигация по разделам');
   const previous = section.prev_section_id && pageLink(path(section.prev_section_id), '← Назад');
@@ -171,7 +192,7 @@ function lesson(page, section, topic, signal) {
       link.click();
     }
   }, { signal });
-  center.append(toolbar, heading, text, nav);
+  center.append(breadcrumbs, toolbar, heading, text, nav);
   page.replaceChildren(toc, center, tools);
   mobileLesson(page, toc, text, previous, next, signal);
   page.dataset.sectionId = section.id;
@@ -190,10 +211,13 @@ export function studyView(params, signal) {
     if (section) {
       const data = await withSession(() => api.request('/api/sections/' + encodeURIComponent(section), { signal }), signal);
       if (data.topic_id !== topic || data.subject !== subject) throw Object.assign(new Error(), { status: 404 });
-      const detail = await api.request('/api/topics/' + encodeURIComponent(topic), { signal });
+      const [detail, subjects] = await Promise.all([
+        api.request('/api/topics/' + encodeURIComponent(topic), { signal }),
+        api.listSubjects({ signal }).catch(() => null),
+      ]);
       if (signal.aborted) return;
       heading.textContent = data.title;
-      lesson(page, data, detail, signal);
+      lesson(page, data, detail, subjects?.items.find(item => item.id === subject)?.title, signal);
     } else {
       const { items } = await withSession(() => api.listSubjects({ signal }), signal);
       if (signal.aborted) return;
