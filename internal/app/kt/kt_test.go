@@ -209,13 +209,13 @@ func TestVariantWithFewQuestions(t *testing.T) {
 	}
 	answer(t, svc, a, map[string]int{"databases": 4}, nil)
 	r, err := svc.Finish(ctx, "me", a.ID)
-	if err != nil || r.Total != 8 || r.MaxPoints != 8 || !r.Partial || r.PassPoints != 30 || r.Passed {
+	// пороги пропорциональны (#128): проходной ⌈30×8/70⌉ = 4, блок баз ⌈7×4/20⌉ = 2, блок без заданий — 0
+	if err != nil || r.Total != 8 || r.MaxPoints != 8 || !r.Partial || r.PassPoints != 4 || !r.Passed {
 		t.Fatalf("итог неполного: %+v, %v", r, err)
 	}
-	// пороги прежние: блок без заданий порог не проходит
 	want := []kt.BlockResult{
-		{ID: "algorithms", Title: "Алгоритмы и структуры данных", Threshold: 7, Partial: true},
-		{ID: "databases", Title: "Базы данных", Score: 8, Max: 8, Threshold: 7, Passed: true, Partial: true},
+		{ID: "algorithms", Title: "Алгоритмы и структуры данных", Threshold: 0, Passed: true, Partial: true},
+		{ID: "databases", Title: "Базы данных", Score: 8, Max: 8, Threshold: 2, Passed: true, Partial: true},
 	}
 	if !slices.Equal(r.Blocks, want) {
 		t.Fatalf("блоки неполного: %+v", r.Blocks)

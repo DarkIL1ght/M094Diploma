@@ -2098,7 +2098,7 @@ components:
         max_points: {type: integer, example: 150, description: "Максимум за задания варианта; у неполного меньше, чем в формате"}
         pass_points: {type: integer, example: 75}
         passed: {type: boolean, description: Сумма не ниже проходного балла и каждый блок не ниже своего порога}
-        partial: {type: boolean, description: "Неполон хотя бы один блок. Проходной балл и пороги прежние"}
+        partial: {type: boolean, description: "Неполон хотя бы один блок. Проходной балл и пороги уменьшены пропорционально: ⌈порог × max / полный max⌉"}
         blocks:
           type: array
           items:
@@ -2111,7 +2111,7 @@ components:
               max: {type: integer, description: Максимум за задания блока в варианте}
               threshold: {type: integer}
               passed: {type: boolean}
-              partial: {type: boolean, description: "Блок неполный: заданий меньше, чем в формате; порог может быть выше max"}
+              partial: {type: boolean, description: "Блок неполный: заданий меньше, чем в формате; порог уменьшен пропорционально и не выше max"}
         previous_total: {type: integer, nullable: true, description: Сумма в предыдущей завершённой попытке этого направления}
         time_spent_seconds: {type: integer, minimum: 0}
         xp_awarded: {type: integer, minimum: 0}

@@ -2,6 +2,8 @@ import { createApi } from './api.js';
 import { createButton, createSkeleton, createToastRegion } from './components.js';
 import { pageLink } from './layout.js';
 import { renderLesson } from './lesson-markdown.js';
+import { mobileLesson } from './mobile-lesson.js';
+import { startTest } from './quiz.js';
 
 const api = createApi();
 const statusText = { not_started: 'Не начато', in_progress: 'В процессе', done: 'Изучено', gap: 'Нужно повторить' };
@@ -86,7 +88,7 @@ function topicList(page, topics, signal) {
   }
 }
 
-function lesson(page, section, topic, signal) {
+function lesson(page, section, topic, subjectTitle, signal) {
   page.classList.add('lesson');
   const path = id => studyPath(section.subject, section.topic_id, id);
   const toc = el('details', null, 'lesson-toc');
@@ -116,12 +118,15 @@ function lesson(page, section, topic, signal) {
   const breadcrumbs = el('nav', null, 'lesson-breadcrumbs');
   breadcrumbs.setAttribute('aria-label', 'Путь к уроку');
   const trail = el('ol');
-  for (const part of [pageLink('/learn', 'Учёба'),
-    pageLink(studyPath(section.subject), 'Темы предмета'), el('span', topic.title)]) {
+  const parts = [pageLink('/learn', 'Учёба')];
+  if (subjectTitle) parts.push(pageLink(studyPath(section.subject), subjectTitle));
+  parts.push(el('span', topic.title), el('span', section.title));
+  for (const part of parts) {
     const crumb = el('li');
     crumb.append(part);
     trail.append(crumb);
   }
+  trail.lastElementChild.setAttribute('aria-current', 'page');
   breadcrumbs.append(trail);
   toolbar.append(el('small', 'Раздел ' + (index + 1) + ' из ' + links.length), focus);
   const heading = page.querySelector('h1');
@@ -170,7 +175,7 @@ function lesson(page, section, topic, signal) {
       mark.disabled = false;
     }
   };
-  tools.append(mark, message, toast.region);
+  tools.append(mark, message, toast.region, startTest('Проверить себя', { mode: 'topic', topic_id: topic.id }, signal));
   const nav = el('nav', null, 'lesson-nav');
   nav.setAttribute('aria-label', 'Навигация по разделам');
   const previous = section.prev_section_id && pageLink(path(section.prev_section_id), '← Назад');
@@ -189,6 +194,7 @@ function lesson(page, section, topic, signal) {
   }, { signal });
   center.append(breadcrumbs, toolbar, heading, text, nav);
   page.replaceChildren(toc, center, tools);
+  mobileLesson(page, toc, text, previous, next, signal);
   page.dataset.sectionId = section.id;
   if (restoreFocus) heading.focus({ preventScroll: true });
 }
@@ -205,10 +211,13 @@ export function studyView(params, signal) {
     if (section) {
       const data = await withSession(() => api.request('/api/sections/' + encodeURIComponent(section), { signal }), signal);
       if (data.topic_id !== topic || data.subject !== subject) throw Object.assign(new Error(), { status: 404 });
-      const detail = await api.request('/api/topics/' + encodeURIComponent(topic), { signal });
+      const [detail, subjects] = await Promise.all([
+        api.request('/api/topics/' + encodeURIComponent(topic), { signal }),
+        api.listSubjects({ signal }).catch(() => null),
+      ]);
       if (signal.aborted) return;
       heading.textContent = data.title;
-      lesson(page, data, detail, signal);
+      lesson(page, data, detail, subjects?.items.find(item => item.id === subject)?.title, signal);
     } else {
       const { items } = await withSession(() => api.listSubjects({ signal }), signal);
       if (signal.aborted) return;

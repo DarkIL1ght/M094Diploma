@@ -8,6 +8,7 @@ const cells = line => line.replace(/^\||\|$/g, '').split('|').map(cell => cell.t
 export function parseLesson(source) {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks = [];
+  const headingLevels = [];
   let index = 0;
   while (index < lines.length) {
     const line = lines[index++].trim();
@@ -25,7 +26,10 @@ export function parseLesson(source) {
       if (group && previous?.group === group) previous.examples.push(example);
       else blocks.push({ type: 'code', group, examples: [example] });
     } else if (heading) {
-      blocks.push({ type: 'h' + Math.max(2, heading[1].length), text: heading[2] });
+      const depth = heading[1].length;
+      while (headingLevels.length && headingLevels.at(-1) >= depth) headingLevels.pop();
+      headingLevels.push(depth);
+      blocks.push({ type: 'h' + Math.min(6, headingLevels.length + 1), text: heading[2] });
     } else if (line.includes('|') && lines[index]?.includes('|') &&
         cells(lines[index].trim()).every(cell => /^:?-{3,}:?$/.test(cell))) {
       index++;

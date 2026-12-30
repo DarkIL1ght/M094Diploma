@@ -5,9 +5,14 @@ import { studyPath, withSession } from './study.js';
 
 test('заголовки, нумерация, таблица и сырой HTML остаются структурой и текстом', () => {
   const blocks = parseLesson('### Тема\n1. Раз\n2. Два\n\n| Тип | Код |\n|---|---|\n| int | 1 |\n\n<img onerror=alert(1)>');
-  assert.deepEqual(blocks.map(b => b.type), ['h3', 'ol', 'table', 'p']);
+  assert.deepEqual(blocks.map(b => b.type), ['h2', 'ol', 'table', 'p']);
   assert.deepEqual(blocks[2].rows, [['int', '1']]);
   assert.equal(blocks[3].text, '<img onerror=alert(1)>');
+});
+
+test('под заголовком урока уровни не пропускаются независимо от разметки раздела', () => {
+  const blocks = parseLesson('### A\n##### B\n##### C\n### D\n# E');
+  assert.deepEqual(blocks.map(block => block.type), ['h2', 'h3', 'h3', 'h2', 'h2']);
 });
 
 test('код объединяется по group из B-01, отдельные примеры остаются раздельными', () => {
