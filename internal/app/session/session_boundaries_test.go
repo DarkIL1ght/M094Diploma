@@ -12,13 +12,15 @@ import (
 )
 
 func TestStartDoesNotPersistSessionWhenRandomSourceIsShort(t *testing.T) {
+	// Start читает 16 байт для ID, 8 для имени и 32 для токена.
+	// На каждом этапе в источнике не хватает последнего байта.
 	cases := []struct {
 		name  string
 		bytes int
 	}{
-		{name: "session ID", bytes: 15},
-		{name: "display name", bytes: 23},
-		{name: "token", bytes: 55},
+		{name: "session ID", bytes: 16 - 1},
+		{name: "display name", bytes: 16 + 8 - 1},
+		{name: "token", bytes: 16 + 8 + 32 - 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,7 +68,10 @@ func TestResolveAtVisitAndExpirationBoundaries(t *testing.T) {
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("Resolve: got %v, want %v", err, tc.wantErr)
 			}
-			if tc.wantErr == nil && resolved.ID != created.ID {
+			if tc.wantErr != nil {
+				return
+			}
+			if resolved.ID != created.ID {
 				t.Fatalf("Resolve returned session %q, want %q", resolved.ID, created.ID)
 			}
 			stored, err := store.SessionByToken(ctx, session.HashToken(token))
