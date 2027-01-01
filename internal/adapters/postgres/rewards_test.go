@@ -109,16 +109,64 @@ func TestRewardsTestXPOnceAndResultIsStable(t *testing.T) {
 	// XP вырос после теста, а его итог остаётся прежним
 	b := e.start(t, "t-db")
 	e.answer(t, b, "q1", "a")
-	second, err := e.svc.Finish(ctx, "me", b.ID) // 5 за ответ и 20 за «Завершить 2 теста»
-	if err != nil || second.XPAwarded != 5 || second.XPBefore != 60 || second.XPAfter != 85 {
+	second, err := e.svc.Finish(ctx, "me", b.ID) // на q1 уже отвечали верно: только 20 за «Завершить 2 теста»
+	if err != nil || second.XPAwarded != 0 || second.XPBefore != 60 || second.XPAfter != 80 {
 		t.Fatalf("второй тест: %+v, %v", second, err)
 	}
 	if again, err := e.svc.Finish(ctx, "me", a.ID); err != nil || again != results[0] {
 		t.Fatalf("итог первого теста изменился: %+v, %v", again, err)
 	}
-	checkXP(t, e.pool, 85)
-	if p := profileOf(t, st, time.Now()); p.XP != 85 {
+	checkXP(t, e.pool, 80)
+	if p := profileOf(t, st, time.Now()); p.XP != 80 {
 		t.Fatalf("профиль: %+v", p)
+	}
+}
+
+// Пересдача того же теста: XP только за первый верный ответ на вопрос, иначе его можно было бы набирать без конца.
+// Задания дня считают все ответы.
+func TestRewardsRetakeGivesXPOnlyForFirstCorrect(t *testing.T) {
+	e := newQuizEnv(t)
+	ctx := context.Background()
+	st := postgres.NewRewardsStore(e.pool)
+	take := func(q3 string) quiz.Result {
+		t.Helper()
+		a := e.start(t, "t-db")
+		e.answer(t, a, "q1", "a")
+		e.answer(t, a, "q2", "a")
+		e.answer(t, a, "q3", q3)
+		e.answer(t, a, "q4", "a", "b")
+		r, err := e.svc.Finish(ctx, "me", a.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+
+	if r := take("b"); r.Correct != 3 || r.XPAwarded != 20 || r.XPAfter != 20 { // 3 верных впервые и 5 за все ответы
+		t.Fatalf("первая попытка: %+v", r)
+	}
+	if r := take("b"); r.Correct != 3 || r.XPAwarded != 0 || r.XPAfter != 40 { // только 20 за «Завершить 2 теста»
+		t.Fatalf("та же попытка ещё раз: %+v", r)
+	}
+	// q3 впервые верно и 5 за все ответы, плюс 20 за «Решить 10 вопросов»
+	if r := take("a"); r.Correct != 4 || r.XPAwarded != 10 || r.XPAfter != 70 {
+		t.Fatalf("исправлен один ответ: %+v", r)
+	}
+	for i := range 3 {
+		if r := take("a"); r.XPAwarded != 0 {
+			t.Fatalf("пересдача %d принесла XP: %+v", i, r)
+		}
+	}
+	// 20 за пятую попытку — «Ответить верно на 15»; каждое задание принесло XP один раз
+	checkXP(t, e.pool, 90)
+	d, err := st.Daily(ctx, "me", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range d.Tasks {
+		if !task.Done() {
+			t.Fatalf("задание не засчитано: %+v", task)
+		}
 	}
 }
 

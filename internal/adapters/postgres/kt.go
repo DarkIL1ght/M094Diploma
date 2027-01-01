@@ -344,7 +344,7 @@ func (s *KTStore) Close(ctx context.Context, sessionID, attemptID string, now ti
 				full++
 			}
 		}
-		if _, err := recordAnswers(ctx, tx, sessionID, answeredIDs, oks, finishedAt); err != nil {
+		if _, _, err := recordAnswers(ctx, tx, sessionID, answeredIDs, oks, finishedAt); err != nil {
 			return err
 		}
 		// у просроченной попытки день занятий — день срока, а не запроса, который её закрыл

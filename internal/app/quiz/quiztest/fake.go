@@ -258,7 +258,7 @@ func (s *Store) Finish(_ context.Context, sessionID, attemptID string, now time.
 	}
 	res := quiz.Result{AttemptID: a.ID, Total: len(a.Questions), StartedAt: a.StartedAt, FinishedAt: now.UTC()}
 	a.graded = map[string]bool{}
-	answered := 0
+	answered, firstCorrect := 0, 0
 	for _, q := range a.Questions {
 		full, _ := s.question(q.ID)
 		sel := a.Answers[q.ID]
@@ -277,6 +277,9 @@ func (s *Store) Finish(_ context.Context, sessionID, attemptID string, now time.
 		if ok {
 			p.correct++
 			p.streak = old.streak + 1
+			if old.correct == 0 {
+				firstCorrect++
+			}
 		}
 		s.progress[sessionID][q.ID] = p
 		wasIn := old.answered > 0 && quiz.InMistakes(old.answered, old.correct, old.streak)
@@ -287,7 +290,7 @@ func (s *Store) Finish(_ context.Context, sessionID, attemptID string, now time.
 	if s.xp == nil {
 		s.xp = map[string]int{}
 	}
-	res.XPAwarded = rewards.TestFinished(res.StartedAt, res.FinishedAt, answered, res.Correct, res.Total).XP
+	res.XPAwarded = rewards.TestFinished(res.StartedAt, res.FinishedAt, answered, res.Correct, firstCorrect, res.Total).XP
 	res.XPBefore, res.XPAfter = s.xp[sessionID], s.xp[sessionID]+res.XPAwarded
 	s.xp[sessionID] = res.XPAfter
 	a.result, a.Status = &res, quiz.Finished

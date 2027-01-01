@@ -11,8 +11,8 @@ import (
 // Сколько XP за что.
 const (
 	SectionXP   = 10  // первая отметка «Изучено» у раздела
-	CorrectXP   = 5   // верный ответ в тесте
-	FullTestXP  = 5   // в тесте отвечены все вопросы
+	CorrectXP   = 5   // первый верный ответ на вопрос в тесте
+	FullTestXP  = 5   // в тесте отвечены все вопросы и есть хотя бы один первый верный ответ
 	KTPointXP   = 2   // балл пробного КТ
 	KTPassedXP  = 100 // пробный КТ сдан
 	DailyTaskXP = 20  // задание дня
@@ -106,13 +106,15 @@ func SectionStudied(at time.Time, runes int) Event {
 	return Event{At: at, XP: SectionXP, Minutes: minutes, Tasks: map[string]int{StudySections: 1}}
 }
 
-// TestFinished — завершён тест из total вопросов, начатый в started. За тест без единого ответа не даётся ничего.
-func TestFinished(started, finished time.Time, answered, correct, total int) Event {
+// TestFinished — завершён тест из total вопросов, начатый в started. firstCorrect — сколько из верных ответов стали
+// первыми верными на свой вопрос: XP даётся только за них, иначе один и тот же тест можно было бы проходить заново
+// без конца. Задания дня считают все ответы. За тест без единого ответа не даётся ничего.
+func TestFinished(started, finished time.Time, answered, correct, firstCorrect, total int) Event {
 	e := answers(started, finished, answered, correct)
-	e.XP = CorrectXP * correct
+	e.XP = CorrectXP * firstCorrect
 	if answered > 0 {
 		e.Tasks[FinishTests] = 1
-		if answered == total {
+		if answered == total && firstCorrect > 0 {
 			e.XP += FullTestXP
 		}
 	}

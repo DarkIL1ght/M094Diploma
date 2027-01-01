@@ -61,12 +61,14 @@ func TestEvents(t *testing.T) {
 		xp, minutes int
 		tasks       map[string]int
 	}{
-		{"8 из 10, как в контракте", rewards.TestFinished(start, after(372*time.Second), 10, 8, 10), 45, 6, tasks(10, 8, 1)},
-		{"не все отвечены", rewards.TestFinished(start, after(3*time.Minute), 9, 8, 10), 40, 3, tasks(9, 8, 1)},
-		{"все неверно", rewards.TestFinished(start, after(time.Minute), 10, 0, 10), 5, 1, tasks(10, 0, 1)},
-		{"пустой тест не награждается", rewards.TestFinished(start, after(time.Hour), 0, 0, 10), 0, 0, tasks(0, 0, 0)},
-		{"вкладку оставили на ночь", rewards.TestFinished(start, after(9*time.Hour), 10, 10, 10), 55, 20, tasks(10, 10, 1)},
-		{"часы сервера сдвинулись назад", rewards.TestFinished(start, after(-time.Minute), 1, 1, 1), 10, 0, tasks(1, 1, 1)},
+		{"8 из 10, как в контракте", rewards.TestFinished(start, after(372*time.Second), 10, 8, 8, 10), 45, 6, tasks(10, 8, 1)},
+		{"не все отвечены", rewards.TestFinished(start, after(3*time.Minute), 9, 8, 8, 10), 40, 3, tasks(9, 8, 1)},
+		{"все неверно", rewards.TestFinished(start, after(time.Minute), 10, 0, 0, 10), 0, 1, tasks(10, 0, 1)},
+		{"пустой тест не награждается", rewards.TestFinished(start, after(time.Hour), 0, 0, 0, 10), 0, 0, tasks(0, 0, 0)},
+		{"вкладку оставили на ночь", rewards.TestFinished(start, after(9*time.Hour), 10, 10, 10, 10), 55, 20, tasks(10, 10, 1)},
+		{"часы сервера сдвинулись назад", rewards.TestFinished(start, after(-time.Minute), 1, 1, 1, 1), 10, 0, tasks(1, 1, 1)},
+		{"пересдача: всё уже было верно", rewards.TestFinished(start, after(372*time.Second), 10, 10, 0, 10), 0, 6, tasks(10, 10, 1)},
+		{"пересдача: два верных впервые", rewards.TestFinished(start, after(372*time.Second), 10, 9, 2, 10), 15, 6, tasks(10, 9, 1)},
 		{"КТ сдан", rewards.KTFinished(start, after(200*time.Minute), 120, 90, 98, true), 296, 200, tasks(120, 90, 0)},
 		{"КТ не сдан", rewards.KTFinished(start, after(235*time.Minute), 5, 4, 4, false), 8, 10, tasks(5, 4, 0)},
 		{"КТ бросили сразу", rewards.KTFinished(start, after(235*time.Minute), 0, 0, 0, false), 0, 0, tasks(0, 0, 0)},
@@ -84,7 +86,7 @@ func TestEvents(t *testing.T) {
 func TestApplyCompletesTaskOnce(t *testing.T) {
 	s := rewards.State{Goal: rewards.Goal{Type: rewards.GoalXP, Value: 600}, Day: date(17), Tasks: []rewards.Task{
 		{Kind: rewards.SolveQuestions, Target: 10, Progress: 5, XP: 20}, {Kind: rewards.FinishTests, Target: 2, XP: 20}}}
-	e := rewards.TestFinished(date(17), date(17), 7, 1, 10)
+	e := rewards.TestFinished(date(17), date(17), 7, 1, 1, 10)
 
 	first := rewards.Apply(s, e)
 	if first.XP != 25 || first.DayXP != 25 || first.Tasks[0].Progress != 10 || !first.Tasks[0].Done() || first.Tasks[1].Progress != 1 {
