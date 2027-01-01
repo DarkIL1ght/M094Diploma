@@ -26,6 +26,7 @@ type rewardsFake struct {
 	unlocked map[string]bool
 	notes    []rewards.Notification
 	seen     []string
+	league   []rewards.LeagueRow
 }
 
 func (f *rewardsFake) Profile(context.Context, string, time.Time) (profile.Profile, error) {
@@ -77,6 +78,10 @@ func (f *rewardsFake) Cosmetics(context.Context, string) (map[string]bool, rewar
 
 func (f *rewardsFake) Notifications(context.Context, string, time.Time) ([]rewards.Notification, error) {
 	return f.notes, f.err
+}
+
+func (f *rewardsFake) LeagueRows(context.Context, time.Time, string) ([]rewards.LeagueRow, error) {
+	return f.league, f.err
 }
 
 func (f *rewardsFake) MarkSeen(_ context.Context, _ string, ids []string, _ time.Time) error {
@@ -182,7 +187,7 @@ func TestRewardsRoutesErrors(t *testing.T) {
 	routes := []struct{ method, path, body string }{
 		{http.MethodPatch, "/api/me/settings", `{"theme":"dark"}`}, {http.MethodGet, "/api/me/daily", ""}, {http.MethodPost, "/api/me/daily/chest", ""},
 		{http.MethodGet, "/api/achievements", ""}, {http.MethodGet, "/api/cosmetics", ""}, {http.MethodGet, "/api/notifications", ""},
-		{http.MethodPost, "/api/notifications/seen", `{"ids":["01900000-0000-7000-8000-000000000000"]}`}}
+		{http.MethodPost, "/api/notifications/seen", `{"ids":["01900000-0000-7000-8000-000000000000"]}`}, {http.MethodGet, "/api/league", ""}}
 	for _, r := range routes {
 		if v := getJSON(t, browser(t), r.method, url+r.path, r.body, http.StatusUnauthorized); v["code"] != "no_session" {
 			t.Errorf("%s без сессии: %v", r.path, v)

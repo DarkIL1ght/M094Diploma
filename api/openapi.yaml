@@ -2190,10 +2190,11 @@ components:
       properties:
         name: {type: string, example: Серебряная лига}
         week_ends_at: {type: string, format: date-time}
-        promotion_places: {type: integer, description: "Сколько верхних мест повышаются, example: 3"}
-        demotion_places: {type: integer, description: "Сколько нижних мест понижаются, example: 3"}
+        promotion_places: {type: integer, description: "Сколько верхних мест повышаются: уже набрали верхнюю границу лиги, example: 3"}
+        demotion_places: {type: integer, description: "Сколько нижних мест понижаются: пока ниже нижней границы лиги, example: 3"}
         entries:
           type: array
+          description: Первые 10 мест
           items:
             type: object
             required: [rank, display_name, xp, is_me]

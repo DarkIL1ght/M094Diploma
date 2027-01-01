@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"hash/fnv"
+	"sync"
 	"time"
 )
 
@@ -120,17 +121,34 @@ type Store interface {
 	// возвращает этот предмет, "" — ничего не выпало. Сундук не готов или уже открыт — ErrChestNotReady.
 	OpenChest(ctx context.Context, sessionID string, now time.Time, xp int) (string, error)
 	AwardsStore
+	LeagueStore
 }
 
-// Service — сценарии мотивации: главная, достижения, косметика и уведомления.
+// Service — сценарии мотивации: главная, достижения, косметика, уведомления и лига недели.
 type Service struct {
-	store  Store
-	awards AwardsStore
-	now    func() time.Time
+	store       Store
+	awards      AwardsStore
+	leagueStore LeagueStore
+	now         func() time.Time
+
+	leagueMu sync.Mutex
+	league   *leagueCache
 }
+
+// Option — настройка сервиса.
+type Option func(*Service)
+
+// WithClock подменяет часы (для тестов).
+func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
 
 // New создаёт сервис.
-func New(store Store) *Service { return &Service{store: store, awards: store, now: time.Now} }
+func New(store Store, opts ...Option) *Service {
+	s := &Service{store: store, awards: store, leagueStore: store, now: time.Now}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
+}
 
 // Daily — цель, задания и сундук на сегодня.
 func (s *Service) Daily(ctx context.Context, sessionID string) (Daily, error) {

@@ -16,7 +16,7 @@ const maxSeenBody = 8 << 10 // до 100 идентификаторов по 36 �
 // uuidRe — идентификатор уведомления (uuid в базе). Неверный — 400, а не ошибка запроса к базе.
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// Awards — HTTP-слой достижений, косметики и уведомлений (B-10).
+// Awards — HTTP-слой достижений, косметики, уведомлений (B-10) и лиги недели (B-11).
 type Awards struct {
 	svc *rewards.Service
 	log *slog.Logger
@@ -31,6 +31,23 @@ func (h *Awards) Routes(mux *http.ServeMux, require func(http.Handler) http.Hand
 	mux.Handle("/api/cosmetics", Methods{http.MethodGet: require(http.HandlerFunc(h.cosmetics))})
 	mux.Handle("/api/notifications", Methods{http.MethodGet: require(http.HandlerFunc(h.notifications))})
 	mux.Handle("/api/notifications/seen", Methods{http.MethodPost: require(middleware.RequireJSON(http.HandlerFunc(h.seen)))})
+	mux.Handle("/api/league", Methods{http.MethodGet: require(http.HandlerFunc(h.league))})
+}
+
+// league: GET /api/league (B-11).
+func (h *Awards) league(w http.ResponseWriter, r *http.Request) {
+	sess, _ := SessionFrom(r.Context())
+	l, err := h.svc.League(r.Context(), sess.ID)
+	if err != nil {
+		h.internal(w, r, err)
+		return
+	}
+	out := leagueJSON{Name: l.Name, WeekEndsAt: l.WeekEndsAt.UTC().Format(time.RFC3339), PromotionPlaces: l.Promotion,
+		DemotionPlaces: l.Demotion, Entries: make([]leagueEntryJSON, len(l.Entries)), Me: leagueMeJSON{Rank: l.Me.Rank, XP: l.Me.XP}}
+	for i, e := range l.Entries {
+		out.Entries[i] = leagueEntryJSON{Rank: e.Rank, DisplayName: e.DisplayName, XP: e.XP, IsMe: e.IsMe}
+	}
+	respond.JSON(w, http.StatusOK, out)
 }
 
 // achievements: GET /api/achievements.
@@ -191,4 +208,25 @@ type notificationJSON struct {
 	Level       *int                   `json:"level,omitempty"`
 	Achievement *achievementUnlockJSON `json:"achievement,omitempty"`
 	CosmeticID  *string                `json:"cosmetic_id,omitempty"`
+}
+
+type leagueEntryJSON struct {
+	Rank        int    `json:"rank"`
+	DisplayName string `json:"display_name"`
+	XP          int    `json:"xp"`
+	IsMe        bool   `json:"is_me"`
+}
+
+type leagueMeJSON struct {
+	Rank int `json:"rank"`
+	XP   int `json:"xp"`
+}
+
+type leagueJSON struct {
+	Name            string            `json:"name"`
+	WeekEndsAt      string            `json:"week_ends_at"`
+	PromotionPlaces int               `json:"promotion_places"`
+	DemotionPlaces  int               `json:"demotion_places"`
+	Entries         []leagueEntryJSON `json:"entries"`
+	Me              leagueMeJSON      `json:"me"`
 }

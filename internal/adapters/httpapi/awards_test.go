@@ -115,3 +115,23 @@ func TestNotificationsFollowContract(t *testing.T) {
 		}
 	}
 }
+
+func TestLeagueFollowsContract(t *testing.T) {
+	f := &rewardsFake{profile: profile.Default(), league: []rewards.LeagueRow{
+		{SessionID: "other", DisplayName: "Тихий Волк", XP: 840},
+	}}
+	url, c, _ := newRewardsServer(t, f)
+	l := hasKeys(t, "League", getJSON(t, c, http.MethodGet, url+"/api/league", "", http.StatusOK),
+		"name", "week_ends_at", "promotion_places", "demotion_places", "entries", "me")
+	entries := items(t, l, "entries")
+	first := hasKeys(t, "entry", entries[0], "rank", "display_name", "xp", "is_me")
+	mine := hasKeys(t, "entry", entries[1], "rank", "display_name", "xp", "is_me")
+	me := hasKeys(t, "me", l["me"], "rank", "xp")
+	end, err := time.Parse(time.RFC3339, l["week_ends_at"].(string))
+	if l["name"] != "Бронзовая лига" || err != nil || end.Weekday() != time.Sunday || end.Hour() != 19 ||
+		l["promotion_places"] != 1.0 || l["demotion_places"] != 0.0 ||
+		first["display_name"] != "Тихий Волк" || first["is_me"] != false || mine["is_me"] != true || mine["rank"] != 2.0 ||
+		me["rank"] != 2.0 || me["xp"] != 0.0 {
+		t.Fatalf("лига: %v", l)
+	}
+}
