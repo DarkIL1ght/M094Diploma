@@ -17,7 +17,8 @@ import (
 var _ rewards.AwardsStore = (*RewardsStore)(nil)
 
 // statsSQL — статистика для достижений (rewards.Stats); $1 — сессия. Тест считается, если в нём был хотя бы один ответ;
-// «ночной» — завершён с 00:00 до 05:00 по UTC+5.
+// «ночной» — завершён с 00:00 до 05:00 по UTC+5. Разделы — все строки section_marks: строка остаётся и после снятия
+// отметки, как и XP за неё. Индексы: test_attempts (session_id, started_at), первичный ключ test_questions (attempt_id, …).
 const statsSQL = `
 	select coalesce((select best_streak from progress where session_id = $1), 0),
 	       coalesce((select xp from progress where session_id = $1), 0)::int,
