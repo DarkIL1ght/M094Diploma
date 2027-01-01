@@ -273,7 +273,7 @@ paths:
       description: |
         Награды, которые ещё не показаны пользователю: XP, новый уровень, достижение, сундук.
         Фронтенд опрашивает после действий и показывает тосты (O2) и окно достижения (O3).
-        Во время пробного КТ события копятся и отдаются после него.
+        Во время пробного КТ события копятся и отдаются после него. За раз — не больше 100 самых старых.
       operationId: listNotifications
       responses:
         '200':
@@ -2163,7 +2163,7 @@ components:
           properties:
             current: {type: integer, minimum: 0}
             target: {type: integer, minimum: 1}
-        unlocked_at: {type: string, format: date-time, nullable: true}
+        unlocked_at: {type: string, format: date-time, nullable: true, description: Когда получен нынешний уровень}
       example:
         id: streak
         hidden: false

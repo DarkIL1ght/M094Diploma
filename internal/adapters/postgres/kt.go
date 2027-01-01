@@ -352,9 +352,17 @@ func (s *KTStore) Close(ctx context.Context, sessionID, attemptID string, now ti
 		if _, _, err := credit(ctx, tx, sessionID, reward); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `
+		if _, err = tx.Exec(ctx, `
 			update kt_attempts set status = $2, finished_at = $3, total = $4, passed = $5, xp_awarded = $6 where id = $1`,
-			attemptID, status, finishedAt, out.Total, out.Passed, reward.XP)
+			attemptID, status, finishedAt, out.Total, out.Passed, reward.XP); err != nil {
+			return err
+		}
+		// достижения — после записи итога, иначе статистика не увидела бы эту попытку
+		unlocks, err := award(ctx, tx, sessionID, finishedAt)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `update kt_attempts set achievements = $2 where id = $1`, attemptID, encodeUnlocks(unlocks))
 		return err
 	})
 }
@@ -382,7 +390,12 @@ func (s *KTStore) Scores(ctx context.Context, sessionID, attemptID string) (kt.S
 		}); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `select xp_awarded from kt_attempts where id = $1`, out.ID).Scan(&out.XPAwarded); err != nil {
+		var achievements []byte
+		if err := tx.QueryRow(ctx, `select xp_awarded, achievements from kt_attempts where id = $1`, out.ID).
+			Scan(&out.XPAwarded, &achievements); err != nil {
+			return err
+		}
+		if out.Achievements, err = decodeUnlocks(achievements); err != nil {
 			return err
 		}
 		var previous int

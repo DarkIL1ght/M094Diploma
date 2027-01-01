@@ -140,12 +140,16 @@ func (h *Daily) get(w http.ResponseWriter, r *http.Request) {
 // chest: POST /api/me/daily/chest.
 func (h *Daily) chest(w http.ResponseWriter, r *http.Request) {
 	sess, _ := SessionFrom(r.Context())
-	xp, err := h.svc.OpenChest(r.Context(), sess.ID)
+	reward, err := h.svc.OpenChest(r.Context(), sess.ID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	respond.JSON(w, http.StatusOK, chestRewardJSON{XP: xp}) // косметика в сундуке — B-10
+	out := chestRewardJSON{XP: reward.XP}
+	if reward.CosmeticID != "" {
+		out.CosmeticID = &reward.CosmeticID
+	}
+	respond.JSON(w, http.StatusOK, out)
 }
 
 func (h *Daily) fail(w http.ResponseWriter, r *http.Request, err error) {

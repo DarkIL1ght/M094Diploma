@@ -162,7 +162,10 @@ func (s *StudyStore) MarkStudied(ctx context.Context, sessionID, sectionID strin
 		}
 		reward := rewards.SectionStudied(now, runes)
 		xp = reward.XP
-		_, _, err = credit(ctx, tx, sessionID, reward)
+		if _, _, err = credit(ctx, tx, sessionID, reward); err != nil {
+			return err
+		}
+		_, err = award(ctx, tx, sessionID, now)
 		return err
 	})
 	if err != nil {

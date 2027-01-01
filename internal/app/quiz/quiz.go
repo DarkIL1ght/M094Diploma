@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/DarkIL1ght/M094Diploma/internal/app/content"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 )
 
@@ -104,7 +105,8 @@ type AnswerTarget struct {
 }
 
 // Result — итог теста. XPAwarded — за сам тест (rewards.TestFinished); XPBefore и XPAfter — весь XP пользователя до и после
-// завершения, вместе с заданиями дня, которые этот тест выполнил: по ним считается уровень. Достижения — B-10.
+// завершения, вместе с заданиями дня, которые этот тест выполнил: по ним считается уровень. Achievements — достижения,
+// полученные или поднятые этим тестом (B-10).
 type Result struct {
 	AttemptID     string
 	Correct       int
@@ -115,6 +117,7 @@ type Result struct {
 	XPBefore      int
 	XPAfter       int
 	MistakesAdded int
+	Achievements  []rewards.Unlock
 }
 
 // Accuracy — доля верных.

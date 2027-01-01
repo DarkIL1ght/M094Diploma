@@ -95,6 +95,7 @@ func TestUpdateSettingsValidation(t *testing.T) {
 		{"цель в минутах", profile.Patch{Goal: &rewards.Goal{Type: rewards.GoalMinutes, Value: 5}}, true},
 		{"цель меньше 5", profile.Patch{Goal: &rewards.Goal{Type: rewards.GoalMinutes, Value: 4}}, false},
 		{"цель больше 600", profile.Patch{Goal: &rewards.Goal{Type: rewards.GoalXP, Value: 601}}, false},
+		{"нет в каталоге", profile.Patch{Accent: ptr("accent-99")}, false},
 		{"неизвестная единица цели", profile.Patch{Goal: &rewards.Goal{Type: "hours", Value: 30}}, false},
 	} {
 		st := &store{s: profile.Default().Settings, open: []string{"accent-2", "frame-gold"}}

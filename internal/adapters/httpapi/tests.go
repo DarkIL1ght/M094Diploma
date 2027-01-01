@@ -123,12 +123,11 @@ func (h *Tests) finish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	level := rewards.Level(res.XPAfter)
-	// достижения — B-10
 	respond.JSON(w, http.StatusOK, testResultJSON{
 		AttemptID: res.AttemptID, Correct: res.Correct, Total: res.Total, Accuracy: res.Accuracy(),
 		TimeSeconds: res.Seconds(), XPAwarded: res.XPAwarded,
 		LeveledUp: level > rewards.Level(res.XPBefore), Level: level, XPToNext: rewards.XPToNext(res.XPAfter),
-		Achievements: []struct{}{}, MistakesAdded: res.MistakesAdded,
+		Achievements: unlocksJSON(res.Achievements), MistakesAdded: res.MistakesAdded,
 	})
 }
 
@@ -291,17 +290,17 @@ func newQuestionJSON(q quiz.Question) questionJSON {
 }
 
 type testResultJSON struct {
-	AttemptID     string     `json:"attempt_id"`
-	Correct       int        `json:"correct"`
-	Total         int        `json:"total"`
-	Accuracy      float64    `json:"accuracy"`
-	TimeSeconds   int        `json:"time_seconds"`
-	XPAwarded     int        `json:"xp_awarded"`
-	LeveledUp     bool       `json:"leveled_up"`
-	Level         int        `json:"level"`
-	XPToNext      int        `json:"xp_to_next"`
-	Achievements  []struct{} `json:"achievements"`
-	MistakesAdded int        `json:"mistakes_added"`
+	AttemptID     string                  `json:"attempt_id"`
+	Correct       int                     `json:"correct"`
+	Total         int                     `json:"total"`
+	Accuracy      float64                 `json:"accuracy"`
+	TimeSeconds   int                     `json:"time_seconds"`
+	XPAwarded     int                     `json:"xp_awarded"`
+	LeveledUp     bool                    `json:"leveled_up"`
+	Level         int                     `json:"level"`
+	XPToNext      int                     `json:"xp_to_next"`
+	Achievements  []achievementUnlockJSON `json:"achievements"`
+	MistakesAdded int                     `json:"mistakes_added"`
 }
 
 type reviewJSON struct {

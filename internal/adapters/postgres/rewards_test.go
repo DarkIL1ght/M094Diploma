@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -91,7 +92,7 @@ func TestRewardsTestXPOnceAndResultIsStable(t *testing.T) {
 	}
 	wg.Wait()
 	for i, r := range results {
-		if errs[i] != nil || r != results[0] {
+		if errs[i] != nil || !reflect.DeepEqual(r, results[0]) {
 			t.Fatalf("завершение %d: %+v, %v", i, r, errs[i])
 		}
 	}
@@ -113,7 +114,7 @@ func TestRewardsTestXPOnceAndResultIsStable(t *testing.T) {
 	if err != nil || second.XPAwarded != 0 || second.XPBefore != 60 || second.XPAfter != 80 {
 		t.Fatalf("второй тест: %+v, %v", second, err)
 	}
-	if again, err := e.svc.Finish(ctx, "me", a.ID); err != nil || again != results[0] {
+	if again, err := e.svc.Finish(ctx, "me", a.ID); err != nil || !reflect.DeepEqual(again, results[0]) {
 		t.Fatalf("итог первого теста изменился: %+v, %v", again, err)
 	}
 	checkXP(t, e.pool, 80)
@@ -294,14 +295,14 @@ func TestRewardsChestOpensOnce(t *testing.T) {
 	e := newStudyEnv(t)
 	ctx := context.Background()
 	st := postgres.NewRewardsStore(e.pool)
-	if err := st.OpenChest(ctx, "me", day17, rewards.ChestXP); !errors.Is(err, rewards.ErrChestNotReady) {
+	if _, err := st.OpenChest(ctx, "me", day17, rewards.ChestXP); !errors.Is(err, rewards.ErrChestNotReady) {
 		t.Fatalf("заданий ещё нет: %v", err)
 	}
 	if _, err := st.Daily(ctx, "me", day17); err != nil {
 		t.Fatal(err)
 	}
 	exec(t, e.pool, `update daily_tasks set progress = target, done_at = now() where position < 3`)
-	if err := st.OpenChest(ctx, "me", day17, rewards.ChestXP); !errors.Is(err, rewards.ErrChestNotReady) {
+	if _, err := st.OpenChest(ctx, "me", day17, rewards.ChestXP); !errors.Is(err, rewards.ErrChestNotReady) {
 		t.Fatalf("выполнены не все: %v", err)
 	}
 	exec(t, e.pool, `update daily_tasks set progress = target, done_at = now()`)
@@ -313,9 +314,12 @@ func TestRewardsChestOpensOnce(t *testing.T) {
 	var opened atomic.Int64
 	for range 8 {
 		wg.Go(func() {
-			switch err := st.OpenChest(ctx, "me", day17, rewards.ChestXP); {
+			switch id, err := st.OpenChest(ctx, "me", day17, rewards.ChestXP); {
 			case err == nil:
 				opened.Add(1)
+				if id != "accent-6" { // первый предмет из сундука по каталогу
+					t.Errorf("из сундука выпало %q", id)
+				}
 			case !errors.Is(err, rewards.ErrChestNotReady):
 				t.Error(err)
 			}
@@ -329,7 +333,7 @@ func TestRewardsChestOpensOnce(t *testing.T) {
 	if d, _ := st.Daily(ctx, "me", day17); d.Chest() != rewards.ChestOpened || d.XP != rewards.ChestXP {
 		t.Fatalf("после открытия: %+v", d)
 	}
-	if err := st.OpenChest(ctx, "me", at(1), rewards.ChestXP); !errors.Is(err, rewards.ErrChestNotReady) {
+	if _, err := st.OpenChest(ctx, "me", at(1), rewards.ChestXP); !errors.Is(err, rewards.ErrChestNotReady) {
 		t.Fatalf("вчерашние задания не открывают сегодняшний сундук: %v", err)
 	}
 }

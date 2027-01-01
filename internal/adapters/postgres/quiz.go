@@ -339,13 +339,15 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 		var status string
 		var finishedAt *time.Time
 		var correct, xp, added *int
+		var achievements []byte
 		err := tx.QueryRow(ctx, `
 			select a.id::text, a.status, a.started_at, a.finished_at, a.correct, a.xp_awarded, a.mistakes_added,
-			       a.xp_before, a.xp_after,
+			       a.xp_before, a.xp_after, a.achievements,
 			       (select count(*) from test_questions where attempt_id = a.id)::int
 			from test_attempts a where a.id = $1 and a.session_id = $2
 			for update`, attemptID, sessionID).
-			Scan(&res.AttemptID, &status, &res.StartedAt, &finishedAt, &correct, &xp, &added, &res.XPBefore, &res.XPAfter, &res.Total)
+			Scan(&res.AttemptID, &status, &res.StartedAt, &finishedAt, &correct, &xp, &added, &res.XPBefore, &res.XPAfter,
+				&achievements, &res.Total)
 		if isNoRows(err) {
 			return quiz.ErrNotFound
 		}
@@ -354,7 +356,8 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 		}
 		if status == quiz.Finished {
 			res.FinishedAt, res.Correct, res.XPAwarded, res.MistakesAdded = *finishedAt, *correct, *xp, *added
-			return nil
+			res.Achievements, err = decodeUnlocks(achievements)
+			return err
 		}
 
 		// проверка: выбраны ровно верные варианты (quiz.Correct)
@@ -405,10 +408,17 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 		if res.XPBefore, res.XPAfter, err = credit(ctx, tx, sessionID, reward); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `
+		if _, err = tx.Exec(ctx, `
 			update test_attempts set status = 'finished', finished_at = $2, correct = $3, xp_awarded = $4, mistakes_added = $5,
 			    xp_before = $6, xp_after = $7
-			where id = $1`, attemptID, now, res.Correct, res.XPAwarded, res.MistakesAdded, res.XPBefore, res.XPAfter)
+			where id = $1`, attemptID, now, res.Correct, res.XPAwarded, res.MistakesAdded, res.XPBefore, res.XPAfter); err != nil {
+			return err
+		}
+		// достижения — после записи итога: иначе статистика не увидела бы этот тест
+		if res.Achievements, err = award(ctx, tx, sessionID, now); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `update test_attempts set achievements = $2 where id = $1`, attemptID, encodeUnlocks(res.Achievements))
 		return err
 	})
 	res.StartedAt, res.FinishedAt = res.StartedAt.UTC(), res.FinishedAt.UTC()

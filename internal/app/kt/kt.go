@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 )
 
 // Статусы попытки. Expired — время вышло, попытку завершил сервер.
@@ -119,10 +120,11 @@ type Grade func(track string, tasks []Answered) Outcome
 // сумма в предыдущей завершённой попытке направления. XPAwarded — XP за попытку (rewards.KTFinished).
 type Scores struct {
 	Attempt
-	ByBlock   map[string]int
-	Tasks     map[string]int
-	Previous  *int
-	XPAwarded int
+	ByBlock      map[string]int
+	Tasks        map[string]int
+	Previous     *int
+	XPAwarded    int
+	Achievements []rewards.Unlock // полученные или поднятые этой попыткой (B-10)
 }
 
 // ReviewItem — задание в разборе; Number — номер в блоке, SectionID "" — урока нет.
