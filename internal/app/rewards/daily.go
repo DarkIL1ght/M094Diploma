@@ -116,28 +116,32 @@ func (d Daily) Chest() string {
 type Store interface {
 	// Daily — состояние дня, на который приходится now. Задания выбираются при первом обращении и дальше не меняются.
 	Daily(ctx context.Context, sessionID string, now time.Time) (Daily, error)
-	// OpenChest открывает сундук дня и начисляет xp одной операцией. Сундук не готов или уже открыт — ErrChestNotReady.
-	OpenChest(ctx context.Context, sessionID string, now time.Time, xp int) error
+	// OpenChest открывает сундук дня, начисляет xp и выдаёт предмет из сундука (ChestCosmetic) одной операцией и
+	// возвращает этот предмет, "" — ничего не выпало. Сундук не готов или уже открыт — ErrChestNotReady.
+	OpenChest(ctx context.Context, sessionID string, now time.Time, xp int) (string, error)
+	AwardsStore
 }
 
-// Service — сценарии мотивации на главной.
+// Service — сценарии мотивации: главная, достижения, косметика и уведомления.
 type Service struct {
-	store Store
-	now   func() time.Time
+	store  Store
+	awards AwardsStore
+	now    func() time.Time
 }
 
 // New создаёт сервис.
-func New(store Store) *Service { return &Service{store: store, now: time.Now} }
+func New(store Store) *Service { return &Service{store: store, awards: store, now: time.Now} }
 
 // Daily — цель, задания и сундук на сегодня.
 func (s *Service) Daily(ctx context.Context, sessionID string) (Daily, error) {
 	return s.store.Daily(ctx, sessionID, s.now())
 }
 
-// OpenChest открывает сегодняшний сундук и возвращает XP из него. Косметика в сундуке — B-10.
-func (s *Service) OpenChest(ctx context.Context, sessionID string) (int, error) {
-	if err := s.store.OpenChest(ctx, sessionID, s.now(), ChestXP); err != nil {
-		return 0, err
+// OpenChest открывает сегодняшний сундук и возвращает XP и предмет из него.
+func (s *Service) OpenChest(ctx context.Context, sessionID string) (ChestReward, error) {
+	id, err := s.store.OpenChest(ctx, sessionID, s.now(), ChestXP)
+	if err != nil {
+		return ChestReward{}, err
 	}
-	return ChestXP, nil
+	return ChestReward{XP: ChestXP, CosmeticID: id}, nil
 }

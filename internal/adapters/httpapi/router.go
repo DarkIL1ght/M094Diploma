@@ -25,7 +25,7 @@ type Deps struct {
 	Practice   *practice.Service // «Практика» (B-07); работает только вместе с сессиями
 	KT         *kt.Service       // пробный КТ (B-08); работает только вместе с сессиями
 	Profile    *profile.Service  // XP, серия и настройки в профиле (B-09); без него /api/me отдаёт значения нового пользователя
-	Rewards    *rewards.Service  // цель дня, задания и сундук (B-09); работает только вместе с сессиями
+	Rewards    *rewards.Service  // цель дня, задания, сундук (B-09), достижения, косметика и уведомления (B-10); только с сессиями
 	TrustProxy bool              // доверять X-Forwarded-* от обратного прокси
 }
 
@@ -54,6 +54,7 @@ func NewRouter(log *slog.Logger, d Deps) http.Handler {
 		}
 		if d.Rewards != nil {
 			NewDaily(d.Rewards, log).Routes(mux, sessions.Require)
+			NewAwards(d.Rewards, log).Routes(mux, sessions.Require)
 		}
 	}
 	mux.HandleFunc("/", notFound) // всё, что не нашлось: JSON по контракту вместо текста

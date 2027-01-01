@@ -5,7 +5,6 @@ package profile
 import (
 	"context"
 	"errors"
-	"regexp"
 	"slices"
 	"time"
 
@@ -97,15 +96,14 @@ func (p Patch) Cosmetics(current Settings) []string {
 
 var themes = []string{"light", "dark", "system"}
 
-// cosmeticRe — вид кода косметики. Префикс — её тип: рамку нельзя выбрать как акцент, даже открытую.
-var cosmeticRe = regexp.MustCompile(`^(accent|pattern|frame)-[a-z0-9-]{1,40}$`)
-
+// validCosmetic — предмет есть в каталоге (rewards.Cosmetics) и нужного вида: рамку нельзя выбрать как акцент, даже
+// открытую.
 func validCosmetic(kind string, id *string) bool {
 	if id == nil {
 		return true
 	}
-	m := cosmeticRe.FindStringSubmatch(*id)
-	return m != nil && m[1] == kind
+	c, ok := rewards.CosmeticByID(*id)
+	return ok && c.Type() == kind
 }
 
 func (p Patch) validate() error {

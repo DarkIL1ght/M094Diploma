@@ -18,9 +18,14 @@ import (
 
 // rewardsFake — профиль и день одного пользователя в памяти. Правила начисления проверяют тесты rewards и postgres.
 type rewardsFake struct {
-	profile profile.Profile
-	daily   rewards.Daily
-	err     error
+	profile  profile.Profile
+	daily    rewards.Daily
+	err      error
+	stats    rewards.Stats
+	levels   map[string]rewards.AchievementLevel
+	unlocked map[string]bool
+	notes    []rewards.Notification
+	seen     []string
 }
 
 func (f *rewardsFake) Profile(context.Context, string, time.Time) (profile.Profile, error) {
@@ -42,11 +47,40 @@ func (f *rewardsFake) Daily(context.Context, string, time.Time) (rewards.Daily, 
 	return f.daily, f.err
 }
 
-func (f *rewardsFake) OpenChest(context.Context, string, time.Time, int) error {
+func (f *rewardsFake) OpenChest(context.Context, string, time.Time, int) (string, error) {
 	if f.err == nil && f.daily.Chest() != rewards.ChestReady {
-		return rewards.ErrChestNotReady
+		return "", rewards.ErrChestNotReady
 	}
 	f.daily.ChestOpened = true
+	id := rewards.ChestCosmetic(func(id string) bool { return f.unlocked[id] })
+	if f.err == nil && id != "" {
+		if f.unlocked == nil {
+			f.unlocked = map[string]bool{}
+		}
+		f.unlocked[id] = true
+	}
+	return id, f.err
+}
+
+func (f *rewardsFake) Achievements(context.Context, string) (rewards.Stats, map[string]rewards.AchievementLevel, error) {
+	return f.stats, f.levels, f.err
+}
+
+func (f *rewardsFake) Cosmetics(context.Context, string) (map[string]bool, rewards.Selection, error) {
+	st := f.profile.Settings
+	sel := rewards.Selection{Accent: st.Accent, Pattern: st.Pattern}
+	if st.AvatarFrame != nil {
+		sel.Frame = *st.AvatarFrame
+	}
+	return f.unlocked, sel, f.err
+}
+
+func (f *rewardsFake) Notifications(context.Context, string, time.Time) ([]rewards.Notification, error) {
+	return f.notes, f.err
+}
+
+func (f *rewardsFake) MarkSeen(_ context.Context, _ string, ids []string, _ time.Time) error {
+	f.seen = append(f.seen, ids...)
 	return f.err
 }
 
@@ -134,7 +168,7 @@ func TestDailyFollowsContract(t *testing.T) {
 	}
 	f.daily.Tasks[1].Progress = 2
 	got := hasKeys(t, "ChestReward", getJSON(t, c, http.MethodPost, url+"/chest", "", http.StatusOK), "xp", "cosmetic_id")
-	if got["xp"] != 50.0 || got["cosmetic_id"] != nil {
+	if got["xp"] != 50.0 || got["cosmetic_id"] != "accent-6" { // первый предмет из сундука по каталогу
 		t.Fatalf("сундук: %v", got)
 	}
 	if v := getJSON(t, c, http.MethodPost, url+"/chest", "", http.StatusConflict); v["code"] != "chest_not_ready" {
@@ -146,7 +180,9 @@ func TestRewardsRoutesErrors(t *testing.T) {
 	f := &rewardsFake{profile: profile.Default()}
 	url, c, logs := newRewardsServer(t, f)
 	routes := []struct{ method, path, body string }{
-		{http.MethodPatch, "/api/me/settings", `{"theme":"dark"}`}, {http.MethodGet, "/api/me/daily", ""}, {http.MethodPost, "/api/me/daily/chest", ""}}
+		{http.MethodPatch, "/api/me/settings", `{"theme":"dark"}`}, {http.MethodGet, "/api/me/daily", ""}, {http.MethodPost, "/api/me/daily/chest", ""},
+		{http.MethodGet, "/api/achievements", ""}, {http.MethodGet, "/api/cosmetics", ""}, {http.MethodGet, "/api/notifications", ""},
+		{http.MethodPost, "/api/notifications/seen", `{"ids":["01900000-0000-7000-8000-000000000000"]}`}}
 	for _, r := range routes {
 		if v := getJSON(t, browser(t), r.method, url+r.path, r.body, http.StatusUnauthorized); v["code"] != "no_session" {
 			t.Errorf("%s без сессии: %v", r.path, v)
@@ -158,7 +194,7 @@ func TestRewardsRoutesErrors(t *testing.T) {
 			t.Errorf("%s при сбое базы: %v", r.path, v)
 		}
 	}
-	if n := strings.Count(logs.String(), "база недоступна"); n != 4 {
+	if n := strings.Count(logs.String(), "база недоступна"); n != len(routes)+1 {
 		t.Errorf("ошибок в журнале %d", n)
 	}
 }

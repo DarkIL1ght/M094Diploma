@@ -133,6 +133,7 @@ erDiagram
         int xp_awarded
         bigint xp_before
         bigint xp_after
+        jsonb achievements
     }
     test_questions {
         uuid attempt_id PK, FK
@@ -156,6 +157,7 @@ erDiagram
         timestamptz deadline_at "серверный таймер"
         int total
         boolean passed
+        jsonb achievements
     }
     kt_tasks {
         uuid attempt_id PK, FK
@@ -260,6 +262,7 @@ erDiagram
 | | `test_attempts`, `test_questions` | тесты по теме, по ошибкам и смешанные: вопросы в порядке показа, выбранные ответы, итог | B-06 |
 | | `question_progress` | ответов и верных по вопросу, серия верных подряд: список ошибок и «карта дыр» | B-07 |
 | 00009 | `test_attempts.xp_before`, `xp_after` | XP пользователя до и после теста: уровень в сохранённом итоге | B-09 |
+| 00010 | `test_attempts.achievements`, `kt_attempts.achievements` | достижения, полученные завершением: в сохранённом итоге | B-10 |
 | 00004 | `kt_attempts`, `kt_tasks` | пробный КТ: вариант, срок `deadline_at`, ответы, «вернуться», прослушивания, баллы | B-08 |
 | 00005 | `progress` | XP, текущая и лучшая серия | B-09 |
 | | `xp_daily` | XP и минуты по дням: графики, цель дня, лига недели | B-09, B-11 |

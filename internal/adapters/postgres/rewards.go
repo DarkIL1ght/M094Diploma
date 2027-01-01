@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -94,7 +95,32 @@ func credit(ctx context.Context, tx pgx.Tx, sessionID string, e rewards.Event) (
 			return 0, 0, err
 		}
 	}
+	if err := creditNotes(ctx, tx, sessionID, e.At, old, s); err != nil {
+		return 0, 0, err
+	}
 	return old.XP, s.XP, nil
+}
+
+// creditNotes — уведомления о начислении (B-10): XP, новый уровень и сундук, который это событие сделало готовым.
+func creditNotes(ctx context.Context, tx pgx.Tx, sessionID string, at time.Time, old, s rewards.State) error {
+	gained := s.XP - old.XP
+	if gained <= 0 {
+		return nil
+	}
+	if err := note(ctx, tx, sessionID, rewards.Notification{Type: rewards.NoteXP, CreatedAt: at, XP: gained}); err != nil {
+		return err
+	}
+	if level := rewards.Level(s.XP); level > rewards.Level(old.XP) {
+		if err := note(ctx, tx, sessionID, rewards.Notification{Type: rewards.NoteLevelUp, CreatedAt: at, XP: gained, Level: level}); err != nil {
+			return err
+		}
+	}
+	// до выполнения всех заданий сундук открыть нельзя, поэтому «не был готов» значит и «не открыт»
+	before, after := rewards.Daily{Tasks: old.Tasks}, rewards.Daily{Tasks: s.Tasks}
+	if before.Chest() != rewards.ChestReady && after.Chest() == rewards.ChestReady {
+		return note(ctx, tx, sessionID, rewards.Notification{Type: rewards.NoteChestReady, CreatedAt: at})
+	}
+	return nil
 }
 
 // readTasks — задания дня по порядку; пусто — ещё не выбраны.
@@ -166,9 +192,10 @@ func (s *RewardsStore) Daily(ctx context.Context, sessionID string, now time.Tim
 	return d, err
 }
 
-func (s *RewardsStore) OpenChest(ctx context.Context, sessionID string, now time.Time, xp int) error {
+func (s *RewardsStore) OpenChest(ctx context.Context, sessionID string, now time.Time, xp int) (string, error) {
 	day := rewards.Day(now)
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	var cosmetic string
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := lockRewards(ctx, tx, sessionID); err != nil {
 			return err
 		}
@@ -190,9 +217,42 @@ func (s *RewardsStore) OpenChest(ctx context.Context, sessionID string, now time
 		if tag.RowsAffected() == 0 {
 			return rewards.ErrChestNotReady
 		}
-		_, _, err = credit(ctx, tx, sessionID, rewards.Event{At: now, XP: xp})
+		if _, _, err = credit(ctx, tx, sessionID, rewards.Event{At: now, XP: xp}); err != nil {
+			return err
+		}
+		if cosmetic, err = chestCosmetic(ctx, tx, sessionID, day, now); err != nil {
+			return err
+		}
+		_, err = award(ctx, tx, sessionID, now)
 		return err
 	})
+	if err != nil {
+		return "", err
+	}
+	return cosmetic, nil
+}
+
+// chestCosmetic выдаёт предмет из сундука (rewards.ChestCosmetic) и записывает его в daily_chests. Уведомления нет:
+// предмет показывает ответ на открытие сундука.
+func chestCosmetic(ctx context.Context, tx pgx.Tx, sessionID string, day, now time.Time) (string, error) {
+	rows, err := tx.Query(ctx, `select cosmetic_id from cosmetic_unlocks where session_id = $1`, sessionID)
+	if err != nil {
+		return "", err
+	}
+	have, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return "", err
+	}
+	id := rewards.ChestCosmetic(func(id string) bool { return slices.Contains(have, id) })
+	if id == "" {
+		return "", nil
+	}
+	if _, err := tx.Exec(ctx, `insert into cosmetic_unlocks (session_id, cosmetic_id, unlocked_at) values ($1, $2, $3)`,
+		sessionID, id, now); err != nil {
+		return "", err
+	}
+	_, err = tx.Exec(ctx, `update daily_chests set cosmetic_id = $3 where session_id = $1 and day = $2`, sessionID, day, id)
+	return id, err
 }
 
 // settingsCols — колонки настроек в порядке settingsDest.
@@ -254,7 +314,10 @@ func (s *RewardsStore) UpdateSettings(ctx context.Context, sessionID string, p p
 			return nil
 		}
 		// цель уменьшили, и она уже выполнена: ждать следующего действия, чтобы засчитать день, не нужно
-		_, _, err := credit(ctx, tx, sessionID, rewards.Event{At: now})
+		if _, _, err := credit(ctx, tx, sessionID, rewards.Event{At: now}); err != nil {
+			return err
+		}
+		_, err := award(ctx, tx, sessionID, now) // серия могла вырасти
 		return err
 	})
 	return st, err

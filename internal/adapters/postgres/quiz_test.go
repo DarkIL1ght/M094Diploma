@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strconv"
 	"sync"
@@ -161,7 +162,7 @@ func TestQuizTopicTestFromStartToReview(t *testing.T) {
 	}
 	// повторный вызов — тот же итог, счётчики не меняются второй раз
 	res2, err := e.svc.Finish(ctx, "me", a.ID)
-	if err != nil || res2 != res {
+	if err != nil || !reflect.DeepEqual(res2, res) {
 		t.Fatalf("повторное завершение: %+v, %v (было %+v)", res2, err, res)
 	}
 	for q, want := range map[string][3]int{"q1": {1, 1, 1}, "q2": {1, 0, 0}, "q4": {1, 1, 1}, "q3": {-1, -1, -1}} {
@@ -305,7 +306,7 @@ func TestQuizConcurrentFinishCountsOnce(t *testing.T) {
 	}
 	wg.Wait()
 	for i := range 6 {
-		if errs[i] != nil || results[i] != results[0] {
+		if errs[i] != nil || !reflect.DeepEqual(results[i], results[0]) {
 			t.Fatalf("завершение %d: %+v, %v", i, results[i], errs[i])
 		}
 	}

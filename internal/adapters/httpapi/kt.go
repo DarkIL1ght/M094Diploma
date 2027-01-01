@@ -161,10 +161,9 @@ func (h *KT) writeResult(w http.ResponseWriter, r *http.Request, res kt.Result, 
 		h.fail(w, r, err)
 		return
 	}
-	// достижения — B-10
 	out := ktResultJSON{AttemptID: res.ID, Track: res.Track, Total: res.Total, MaxPoints: res.MaxPoints, PassPoints: res.PassPoints,
 		Passed: res.Passed, Blocks: make([]ktBlockResultJSON, len(res.Blocks)), PreviousTotal: res.Previous,
-		TimeSpentSeconds: res.Seconds(), Partial: res.Partial, XPAwarded: res.XPAwarded, Achievements: []struct{}{}}
+		TimeSpentSeconds: res.Seconds(), Partial: res.Partial, XPAwarded: res.XPAwarded, Achievements: unlocksJSON(res.Achievements)}
 	for i, b := range res.Blocks {
 		out.Blocks[i] = ktBlockResultJSON{Block: b.ID, Title: b.Title, Score: b.Score, Max: b.Max, Threshold: b.Threshold, Passed: b.Passed, Partial: b.Partial}
 	}
@@ -292,18 +291,18 @@ type ktAnswerJSON struct {
 }
 
 type ktResultJSON struct {
-	AttemptID        string              `json:"attempt_id"`
-	Track            string              `json:"track"`
-	Total            int                 `json:"total"`
-	MaxPoints        int                 `json:"max_points"`
-	PassPoints       int                 `json:"pass_points"`
-	Partial          bool                `json:"partial"`
-	Passed           bool                `json:"passed"`
-	Blocks           []ktBlockResultJSON `json:"blocks"`
-	PreviousTotal    *int                `json:"previous_total"`
-	TimeSpentSeconds int                 `json:"time_spent_seconds"`
-	XPAwarded        int                 `json:"xp_awarded"`
-	Achievements     []struct{}          `json:"achievements"`
+	AttemptID        string                  `json:"attempt_id"`
+	Track            string                  `json:"track"`
+	Total            int                     `json:"total"`
+	MaxPoints        int                     `json:"max_points"`
+	PassPoints       int                     `json:"pass_points"`
+	Partial          bool                    `json:"partial"`
+	Passed           bool                    `json:"passed"`
+	Blocks           []ktBlockResultJSON     `json:"blocks"`
+	PreviousTotal    *int                    `json:"previous_total"`
+	TimeSpentSeconds int                     `json:"time_spent_seconds"`
+	XPAwarded        int                     `json:"xp_awarded"`
+	Achievements     []achievementUnlockJSON `json:"achievements"`
 }
 
 type ktBlockResultJSON struct {
