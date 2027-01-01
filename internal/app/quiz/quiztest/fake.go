@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 )
 
 // Question — вопрос контента. Correct — ext_id верных вариантов.
@@ -45,6 +46,7 @@ type Store struct {
 	attempts []*attempt
 	progress map[string]map[string]progress // сессия → вопрос → счётчики
 	answers  int                            // сколько ответов учтено: источник progress.at
+	xp       map[string]int                 // сессия → XP за тесты; заданий дня здесь нет
 }
 
 var _ quiz.Store = (*Store)(nil)
@@ -256,6 +258,7 @@ func (s *Store) Finish(_ context.Context, sessionID, attemptID string, now time.
 	}
 	res := quiz.Result{AttemptID: a.ID, Total: len(a.Questions), StartedAt: a.StartedAt, FinishedAt: now.UTC()}
 	a.graded = map[string]bool{}
+	answered, firstCorrect := 0, 0
 	for _, q := range a.Questions {
 		full, _ := s.question(q.ID)
 		sel := a.Answers[q.ID]
@@ -267,12 +270,16 @@ func (s *Store) Finish(_ context.Context, sessionID, attemptID string, now time.
 		if len(sel) == 0 {
 			continue
 		}
+		answered++
 		old := s.progress[sessionID][q.ID]
 		s.answers++
 		p := progress{answered: old.answered + 1, correct: old.correct, streak: 0, at: s.answers}
 		if ok {
 			p.correct++
 			p.streak = old.streak + 1
+			if old.correct == 0 {
+				firstCorrect++
+			}
 		}
 		s.progress[sessionID][q.ID] = p
 		wasIn := old.answered > 0 && quiz.InMistakes(old.answered, old.correct, old.streak)
@@ -280,6 +287,12 @@ func (s *Store) Finish(_ context.Context, sessionID, attemptID string, now time.
 			res.MistakesAdded++
 		}
 	}
+	if s.xp == nil {
+		s.xp = map[string]int{}
+	}
+	res.XPAwarded = rewards.TestFinished(res.StartedAt, res.FinishedAt, answered, res.Correct, firstCorrect, res.Total).XP
+	res.XPBefore, res.XPAfter = s.xp[sessionID], s.xp[sessionID]+res.XPAwarded
+	s.xp[sessionID] = res.XPAfter
 	a.result, a.Status = &res, quiz.Finished
 	return res, nil
 }

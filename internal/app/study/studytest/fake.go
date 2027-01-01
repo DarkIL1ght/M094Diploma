@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 )
 
@@ -173,15 +174,15 @@ func (s *Store) Section(_ context.Context, sessionID, sectionID string) (study.S
 		Position: sec.Position, BodyMD: sec.BodyMD, Studied: s.marks[sessionID][sec.ID]}, nil
 }
 
-func (s *Store) MarkStudied(_ context.Context, sessionID, sectionID string, studied bool, _ time.Time) (bool, error) {
+func (s *Store) MarkStudied(_ context.Context, sessionID, sectionID string, studied bool, _ time.Time) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.LastSession = sessionID
 	if err := s.call("MarkStudied"); err != nil {
-		return false, err
+		return 0, err
 	}
 	if _, _, ok := s.section(sectionID); !ok {
-		return false, study.ErrNotFound
+		return 0, study.ErrNotFound
 	}
 	if s.marks == nil {
 		s.marks = map[string]map[string]bool{}
@@ -193,11 +194,13 @@ func (s *Store) MarkStudied(_ context.Context, sessionID, sectionID string, stud
 	switch {
 	case studied:
 		s.marks[sessionID][sectionID] = true
-		return !ever, nil
+		if !ever {
+			return rewards.SectionXP, nil
+		}
 	case was:
 		s.marks[sessionID][sectionID] = false
 	}
-	return false, nil
+	return 0, nil
 }
 
 func (s *Store) SearchDocs(context.Context) ([]study.Doc, error) {

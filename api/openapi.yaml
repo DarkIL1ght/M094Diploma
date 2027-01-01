@@ -123,7 +123,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
-              example: {code: cosmetic_locked, message: Узор откроется на уровне 10}
+              example: {code: cosmetic_locked, message: Этот предмет ещё не открыт}
   /api/me/progress:
     delete:
       tags: [Профиль]
@@ -235,6 +235,10 @@ paths:
     get:
       tags: [Профиль]
       summary: Цель дня, задания и сундук
+      description: |
+        Сутки — по времени Казахстана (UTC+5). Задания выбираются при первом обращении за день и до конца дня не меняются,
+        засчитываются сами. Минуты занятий считает сервер: время тестов и пробных КТ (не больше 2 минут на отвеченный вопрос)
+        и изученных разделов (по длине текста). День, в который выполнена цель, идёт в серию (`streak_days`).
       operationId: getDaily
       responses:
         '200':
@@ -247,7 +251,7 @@ paths:
     post:
       tags: [Профиль]
       summary: Открыть сундук
-      description: Доступен, когда выполнены задания дня (`chest.state = ready`).
+      description: Доступен, когда выполнены задания дня (`chest.state = ready`). Открывается один раз и только в тот же день.
       operationId: openChest
       responses:
         '200':
@@ -261,7 +265,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
-              example: {code: chest_not_ready, message: Сначала выполните задания дня}
+              example: {code: chest_not_ready, message: Сундук закрыт или уже открыт}
   /api/notifications:
     get:
       tags: [Профиль]
@@ -1388,7 +1392,7 @@ components:
         level: {type: integer, minimum: 1, example: 7}
         xp: {type: integer, minimum: 0, description: "Всего XP, example: 1240"}
         xp_to_next: {type: integer, minimum: 0, description: "Сколько XP осталось до следующего уровня, example: 160"}
-        streak_days: {type: integer, minimum: 0, example: 5}
+        streak_days: {type: integer, minimum: 0, description: "Дней подряд с выполненной целью; пропущен день — 0", example: 5}
         best_streak: {type: integer, minimum: 0, example: 12}
         settings: {$ref: '#/components/schemas/Settings'}
       example:
@@ -1756,7 +1760,7 @@ components:
         total: {type: integer, minimum: 1, example: 10}
         accuracy: {type: number, format: float, minimum: 0, maximum: 1, example: 0.8}
         time_seconds: {type: integer, minimum: 0, example: 372}
-        xp_awarded: {type: integer, minimum: 0, example: 45}
+        xp_awarded: {type: integer, minimum: 0, description: "За сам тест. XP заданий дня, выполненных им, сюда не входит, но входит в уровень", example: 45}
         leveled_up: {type: boolean}
         level: {type: integer, description: "Уровень после теста, example: 7"}
         xp_to_next: {type: integer, minimum: 0, example: 115}
@@ -2131,7 +2135,7 @@ components:
           - {block: databases, title: Базы данных, score: 19, max: 40, threshold: 7, passed: true, partial: false}
         previous_total: 84
         time_spent_seconds: 10800
-        xp_awarded: 300
+        xp_awarded: 296
         achievements: []
 
     # ── награды ──

@@ -14,6 +14,8 @@ import (
 
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/middleware"
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/respond"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/profile"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/session"
 )
 
@@ -36,6 +38,7 @@ const (
 // Другие маршруты оборачивают себя в Require, чтобы получить текущую сессию.
 type Sessions struct {
 	svc          *session.Service
+	profile      *profile.Service // nil — без базы: профиль нового пользователя
 	log          *slog.Logger
 	trustProxy   bool
 	newSessions  *Limiter
@@ -44,12 +47,12 @@ type Sessions struct {
 	warnProxy    sync.Once
 }
 
-// NewSessions создаёт HTTP-слой сессий. trustProxy — доверять заголовкам X-Forwarded-* от обратного прокси
-// (Caddy): по ним определяется адрес клиента и HTTPS. Включать, только если сервер не доступен напрямую.
-// За прокси без trustProxy все запросы выглядят как один адрес, а cookie ставится без Secure.
-func NewSessions(svc *session.Service, log *slog.Logger, trustProxy bool) *Sessions {
+// NewSessions создаёт HTTP-слой сессий. prof — откуда /api/me берёт XP, серию и настройки. trustProxy — доверять
+// заголовкам X-Forwarded-* от обратного прокси (Caddy): по ним определяется адрес клиента и HTTPS. Включать, только если
+// сервер не доступен напрямую. За прокси без trustProxy все запросы выглядят как один адрес, а cookie ставится без Secure.
+func NewSessions(svc *session.Service, prof *profile.Service, log *slog.Logger, trustProxy bool) *Sessions {
 	return &Sessions{
-		svc: svc, log: log, trustProxy: trustProxy,
+		svc: svc, profile: prof, log: log, trustProxy: trustProxy,
 		newSessions:  NewLimiter(newSessionsMax, time.Hour),
 		restoreFails: NewLimiter(restoreFails, restoreWindow),
 		restoreAll:   NewLimiter(restoreFailsAll, time.Minute),
@@ -100,9 +103,14 @@ func (a *Sessions) me(w http.ResponseWriter, r *http.Request) {
 	a.warnIfBehindUntrustedProxy(r)
 	sess, err := a.fromCookie(r)
 	if err == nil {
+		p, err := a.loadProfile(r.Context(), sess.ID)
+		if err != nil {
+			a.internal(w, r, err)
+			return
+		}
 		c, _ := r.Cookie(CookieName)
 		a.setCookie(w, r, c.Value)
-		writeSecret(w, http.StatusOK, newMe(sess, false))
+		writeSecret(w, http.StatusOK, newMe(sess, p, false))
 		return
 	}
 	if !errors.Is(err, session.ErrNotFound) {
@@ -119,7 +127,7 @@ func (a *Sessions) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.setCookie(w, r, token)
-	writeSecret(w, http.StatusOK, newMe(sess, true))
+	writeSecret(w, http.StatusOK, newMe(sess, profile.Default(), true))
 }
 
 // recoveryKey: POST /api/session/recovery-key. Новый ключ показывается один раз, прежний перестаёт работать.
@@ -176,8 +184,20 @@ func (a *Sessions) restore(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, r, err)
 		return
 	}
+	p, err := a.loadProfile(r.Context(), sess.ID)
+	if err != nil {
+		a.internal(w, r, err)
+		return
+	}
 	a.setCookie(w, r, token)
-	writeSecret(w, http.StatusOK, newMe(sess, false))
+	writeSecret(w, http.StatusOK, newMe(sess, p, false))
+}
+
+func (a *Sessions) loadProfile(ctx context.Context, sessionID string) (profile.Profile, error) {
+	if a.profile == nil {
+		return profile.Default(), nil
+	}
+	return a.profile.Get(ctx, sessionID)
 }
 
 func (a *Sessions) internal(w http.ResponseWriter, r *http.Request, err error) {
@@ -260,39 +280,23 @@ func tooManyRequests(w http.ResponseWriter, retry time.Duration) {
 	respond.Err(w, http.StatusTooManyRequests, "rate_limited", "Слишком много запросов, попробуйте позже")
 }
 
-// meResponse — профиль по контракту (схема Me). Уровень, XP и серия появятся с геймификацией (B-09),
-// пока это значения нового пользователя; настройки — по умолчанию, их изменение — в задаче профиля.
+// meResponse — профиль по контракту (схема Me).
 type meResponse struct {
-	Created     bool       `json:"created"`
-	Onboarded   bool       `json:"onboarded"`
-	DisplayName string     `json:"display_name"`
-	Level       int        `json:"level"`
-	XP          int        `json:"xp"`
-	XPToNext    int        `json:"xp_to_next"`
-	StreakDays  int        `json:"streak_days"`
-	BestStreak  int        `json:"best_streak"`
-	Settings    meSettings `json:"settings"`
+	Created     bool         `json:"created"`
+	Onboarded   bool         `json:"onboarded"`
+	DisplayName string       `json:"display_name"`
+	Level       int          `json:"level"`
+	XP          int          `json:"xp"`
+	XPToNext    int          `json:"xp_to_next"`
+	StreakDays  int          `json:"streak_days"`
+	BestStreak  int          `json:"best_streak"`
+	Settings    settingsJSON `json:"settings"`
 }
 
-type meSettings struct {
-	Theme       string    `json:"theme"`
-	Accent      string    `json:"accent"`
-	Pattern     string    `json:"pattern"`
-	AvatarFrame *string   `json:"avatar_frame"`
-	FocusMode   bool      `json:"focus_mode"`
-	ExamDate    *string   `json:"exam_date"`
-	DailyGoal   dailyGoal `json:"daily_goal"`
-}
-
-type dailyGoal struct {
-	Type  string `json:"type"`
-	Value int    `json:"value"`
-}
-
-func newMe(s session.Session, created bool) meResponse {
+func newMe(s session.Session, p profile.Profile, created bool) meResponse {
 	return meResponse{
-		Created: created, Onboarded: false, DisplayName: s.DisplayName,
-		Level: 1, XPToNext: 100,
-		Settings: meSettings{Theme: "system", Accent: "accent-1", Pattern: "pattern-1", DailyGoal: dailyGoal{Type: "minutes", Value: 30}},
+		Created: created, Onboarded: p.Onboarded, DisplayName: s.DisplayName,
+		Level: rewards.Level(p.XP), XP: p.XP, XPToNext: rewards.XPToNext(p.XP),
+		StreakDays: p.Streak, BestStreak: p.BestStreak, Settings: newSettingsJSON(p.Settings),
 	}
 }

@@ -100,7 +100,8 @@ func TestTestsRoutesFollowContract(t *testing.T) {
 	res := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests/"+id+"/finish", "", http.StatusOK)
 	hasKeys(t, "TestResult", res, "attempt_id", "correct", "total", "accuracy", "time_seconds", "xp_awarded",
 		"leveled_up", "level", "xp_to_next", "achievements", "mistakes_added")
-	if res["correct"] != 1.0 || res["total"] != 2.0 || res["accuracy"] != 0.5 || res["mistakes_added"] != 1.0 || res["attempt_id"] != id {
+	if res["correct"] != 1.0 || res["total"] != 2.0 || res["accuracy"] != 0.5 || res["mistakes_added"] != 1.0 || res["attempt_id"] != id ||
+		res["xp_awarded"] != 10.0 || res["level"] != 1.0 || res["xp_to_next"] != 40.0 || res["leveled_up"] != false { // верный ответ и все отвечены
 		t.Fatalf("итог: %v", res)
 	}
 	if again := getJSON(t, c, http.MethodPost, srv.URL+"/api/tests/"+id+"/finish", "", http.StatusOK); again["correct"] != 1.0 {

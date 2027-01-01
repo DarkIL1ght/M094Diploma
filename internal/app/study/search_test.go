@@ -175,7 +175,7 @@ func (s *docStore) SearchDocs(context.Context) ([]Doc, error) {
 
 func TestSearchIndexRefresh(t *testing.T) {
 	st := &docStore{docs: docs[:1], version: "v1"}
-	svc := New(st, nil)
+	svc := New(st)
 	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 	svc.now = func() time.Time { return now }
 	search := func(q string) []string {
@@ -249,7 +249,7 @@ func TestSearchFailsWithoutIndex(t *testing.T) {
 		{verErr: errors.New("нет базы")},
 		{docsErr: errors.New("нет базы")},
 	} {
-		svc := New(st, nil)
+		svc := New(st)
 		if _, err := svc.Search(context.Background(), "граф", 5); err == nil {
 			t.Fatal("без индекса ошибка хранилища должна вернуться")
 		}

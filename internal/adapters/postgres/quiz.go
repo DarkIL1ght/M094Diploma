@@ -10,6 +10,7 @@ import (
 
 	"github.com/DarkIL1ght/M094Diploma/internal/app/practice"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 )
 
 // QuizStore — quiz.Store: тесты (test_attempts, test_questions) и счётчики ответов (question_progress,
@@ -340,10 +341,11 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 		var correct, xp, added *int
 		err := tx.QueryRow(ctx, `
 			select a.id::text, a.status, a.started_at, a.finished_at, a.correct, a.xp_awarded, a.mistakes_added,
+			       a.xp_before, a.xp_after,
 			       (select count(*) from test_questions where attempt_id = a.id)::int
 			from test_attempts a where a.id = $1 and a.session_id = $2
 			for update`, attemptID, sessionID).
-			Scan(&res.AttemptID, &status, &res.StartedAt, &finishedAt, &correct, &xp, &added, &res.Total)
+			Scan(&res.AttemptID, &status, &res.StartedAt, &finishedAt, &correct, &xp, &added, &res.XPBefore, &res.XPAfter, &res.Total)
 		if isNoRows(err) {
 			return quiz.ErrNotFound
 		}
@@ -391,14 +393,22 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 			where tq.attempt_id = $1 and tq.question_id = r.question_id`, attemptID, ids, oks); err != nil {
 			return err
 		}
-		res.MistakesAdded, err = recordAnswers(ctx, tx, sessionID, answeredIDs, answeredOKs, now)
+		var firstCorrect int
+		res.MistakesAdded, firstCorrect, err = recordAnswers(ctx, tx, sessionID, answeredIDs, answeredOKs, now)
 		if err != nil {
 			return err
 		}
 		res.FinishedAt = now
+		// XP — в той же транзакции: завершение под блокировкой теста проходит один раз, значит, и начисление одно
+		reward := rewards.TestFinished(res.StartedAt, now, len(answeredIDs), res.Correct, firstCorrect, res.Total)
+		res.XPAwarded = reward.XP
+		if res.XPBefore, res.XPAfter, err = credit(ctx, tx, sessionID, reward); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `
-			update test_attempts set status = 'finished', finished_at = $2, correct = $3, xp_awarded = 0, mistakes_added = $4
-			where id = $1`, attemptID, now, res.Correct, res.MistakesAdded)
+			update test_attempts set status = 'finished', finished_at = $2, correct = $3, xp_awarded = $4, mistakes_added = $5,
+			    xp_before = $6, xp_after = $7
+			where id = $1`, attemptID, now, res.Correct, res.XPAwarded, res.MistakesAdded, res.XPBefore, res.XPAfter)
 		return err
 	})
 	res.StartedAt, res.FinishedAt = res.StartedAt.UTC(), res.FinishedAt.UTC()
@@ -406,9 +416,10 @@ func (s *QuizStore) Finish(ctx context.Context, sessionID, attemptID string, now
 }
 
 // recordAnswers пополняет счётчики ответов question_progress — общие для тестов и пробного КТ. added — вопросы, которых
-// не было в «ошибках», а теперь есть (quiz.InMistakes). Строки берутся по порядку question_id, чтобы одновременные
-// завершения теста и КТ с общими вопросами не заблокировали друг друга.
-func recordAnswers(ctx context.Context, tx pgx.Tx, sessionID string, ids []int64, oks []bool, now time.Time) (added int, err error) {
+// не было в «ошибках», а теперь есть (quiz.InMistakes). firstCorrect — вопросы, на которые сейчас впервые ответили
+// верно: только за них тест даёт XP. Строки берутся по порядку question_id, чтобы одновременные завершения теста и КТ
+// с общими вопросами не заблокировали друг друга.
+func recordAnswers(ctx context.Context, tx pgx.Tx, sessionID string, ids []int64, oks []bool, now time.Time) (added, firstCorrect int, err error) {
 	err = tx.QueryRow(ctx, `
 		with old as (
 		    select question_id, answered, correct, correct_streak from question_progress
@@ -425,11 +436,12 @@ func recordAnswers(ctx context.Context, tx pgx.Tx, sessionID string, ids []int64
 		        last_answered_at = excluded.last_answered_at
 		    returning p.question_id, p.answered, p.correct, p.correct_streak
 		)
-		select count(*)::int from up left join old using (question_id)
-		where up.answered > up.correct and up.correct_streak < $5
-		  and not coalesce(old.answered > old.correct and old.correct_streak < $5, false)`,
-		sessionID, ids, oks, now, quiz.RequiredStreak).Scan(&added)
-	return added, err
+		select count(*) filter (where up.answered > up.correct and up.correct_streak < $5
+		                          and not coalesce(old.answered > old.correct and old.correct_streak < $5, false))::int,
+		       count(*) filter (where up.correct = 1 and coalesce(old.correct, 0) = 0)::int
+		from up left join old using (question_id)`,
+		sessionID, ids, oks, now, quiz.RequiredStreak).Scan(&added, &firstCorrect)
+	return added, firstCorrect, err
 }
 
 func (s *QuizStore) Review(ctx context.Context, sessionID, attemptID string) ([]quiz.ReviewItem, error) {

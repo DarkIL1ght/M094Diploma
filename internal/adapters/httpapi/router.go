@@ -10,7 +10,9 @@ import (
 	"github.com/DarkIL1ght/M094Diploma/internal/adapters/httpapi/respond"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/kt"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/practice"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/profile"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/session"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/study"
 )
@@ -22,6 +24,8 @@ type Deps struct {
 	Quiz       *quiz.Service     // тесты (B-06); работает только вместе с сессиями
 	Practice   *practice.Service // «Практика» (B-07); работает только вместе с сессиями
 	KT         *kt.Service       // пробный КТ (B-08); работает только вместе с сессиями
+	Profile    *profile.Service  // XP, серия и настройки в профиле (B-09); без него /api/me отдаёт значения нового пользователя
+	Rewards    *rewards.Service  // цель дня, задания и сундук (B-09); работает только вместе с сессиями
 	TrustProxy bool              // доверять X-Forwarded-* от обратного прокси
 }
 
@@ -31,7 +35,7 @@ func NewRouter(log *slog.Logger, d Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", Methods{http.MethodGet: http.HandlerFunc(healthz)})
 	if d.Sessions != nil {
-		sessions := NewSessions(d.Sessions, log, d.TrustProxy)
+		sessions := NewSessions(d.Sessions, d.Profile, log, d.TrustProxy)
 		sessions.Routes(mux)
 		if d.Study != nil {
 			NewStudy(d.Study, log).Routes(mux, sessions.Require)
@@ -44,6 +48,12 @@ func NewRouter(log *slog.Logger, d Deps) http.Handler {
 		}
 		if d.KT != nil {
 			NewKT(d.KT, log).Routes(mux, sessions.Require)
+		}
+		if d.Profile != nil {
+			NewSettings(d.Profile, log).Routes(mux, sessions.Require)
+		}
+		if d.Rewards != nil {
+			NewDaily(d.Rewards, log).Routes(mux, sessions.Require)
 		}
 	}
 	mux.HandleFunc("/", notFound) // всё, что не нашлось: JSON по контракту вместо текста

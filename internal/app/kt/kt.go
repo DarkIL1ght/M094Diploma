@@ -1,5 +1,5 @@
 // Package kt — пробный КТ (B-08): вариант по формату направления, серверный таймер, ответы, баллы и пороги, разбор.
-// Формат — content/exam_config.json (Config). XP и достижения за КТ — геймификация (B-09, B-10).
+// Формат — content/exam_config.json (Config). XP за КТ — правила геймификации rewards (B-09), достижения — B-10.
 package kt
 
 import (
@@ -115,12 +115,14 @@ type Outcome struct {
 // Grade проверяет ответы попытки направления track.
 type Grade func(track string, tasks []Answered) Outcome
 
-// Scores — набранные баллы завершённой попытки: ByBlock — баллы по блокам, Tasks — сколько в блоках заданий. Previous — сумма в предыдущей завершённой попытке направления.
+// Scores — набранные баллы завершённой попытки: ByBlock — баллы по блокам, Tasks — сколько в блоках заданий. Previous —
+// сумма в предыдущей завершённой попытке направления. XPAwarded — XP за попытку (rewards.KTFinished).
 type Scores struct {
 	Attempt
-	ByBlock  map[string]int
-	Tasks    map[string]int
-	Previous *int
+	ByBlock   map[string]int
+	Tasks     map[string]int
+	Previous  *int
+	XPAwarded int
 }
 
 // ReviewItem — задание в разборе; Number — номер в блоке, SectionID "" — урока нет.
@@ -155,7 +157,7 @@ type Store interface {
 	// ErrNotFound — и для задания без аудирования.
 	Play(ctx context.Context, sessionID, attemptID, taskID string, maxPlays int, now time.Time) (int, error)
 	// Close завершает попытку: если срок вышел — Expired со временем завершения, равным сроку, иначе при manual —
-	// Finished. Проверка (grade), итог и счётчики ответов (quiz) сохраняются атомарно. Уже завершённую не меняет.
+	// Finished. Проверка (grade), итог, счётчики ответов (quiz) и XP сохраняются атомарно. Уже завершённую не меняет.
 	Close(ctx context.Context, sessionID, attemptID string, now time.Time, manual bool, grade Grade) error
 	// Scores — баллы завершённой попытки; ErrNotFinished — попытка идёт.
 	Scores(ctx context.Context, sessionID, attemptID string) (Scores, error)
@@ -198,13 +200,12 @@ type BlockResult struct {
 	Passed, Partial       bool
 }
 
-// Result — итог попытки. Partial — неполон хотя бы один блок. XP — B-09, пока 0.
+// Result — итог попытки. Partial — неполон хотя бы один блок.
 type Result struct {
 	Scores
 	PassPoints int
 	Blocks     []BlockResult
 	Partial    bool
-	XPAwarded  int
 }
 
 // Seconds — сколько шла попытка.

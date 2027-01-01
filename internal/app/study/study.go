@@ -103,32 +103,19 @@ type Store interface {
 	// Sections — разделы темы по порядку с отметками пользователя.
 	Sections(ctx context.Context, sessionID, topicID string) ([]SectionRef, error)
 	Section(ctx context.Context, sessionID, sectionID string) (SectionRow, error)
-	// MarkStudied ставит или снимает отметку. first — отметка поставлена впервые (за неё начисляется XP);
-	// после снятия отметки повторная уже не первая.
-	MarkStudied(ctx context.Context, sessionID, sectionID string, studied bool, now time.Time) (first bool, err error)
+	// MarkStudied ставит или снимает отметку и возвращает начисленный XP: он даётся вместе с отметкой одной операцией и
+	// только за первую (rewards.SectionStudied); после снятия отметки повторная уже не первая.
+	MarkStudied(ctx context.Context, sessionID, sectionID string, studied bool, now time.Time) (xp int, err error)
 	// SearchDocs — все действующие разделы для поиска.
 	SearchDocs(ctx context.Context) ([]Doc, error)
 	// ContentVersion меняется, когда меняется что-то из того, что отдаёт SearchDocs.
 	ContentVersion(ctx context.Context) (string, error)
 }
 
-// Rewards — начисление XP за учёбу. Сама геймификация (уровни, серия, цель дня) — B-09;
-// до неё работает NoRewards.
-type Rewards interface {
-	// SectionStudied вызывается один раз на раздел — при первой отметке «Изучено» — и возвращает начисленный XP.
-	SectionStudied(ctx context.Context, sessionID string, now time.Time) (xp int, err error)
-}
-
-// NoRewards ничего не начисляет.
-type NoRewards struct{}
-
-func (NoRewards) SectionStudied(context.Context, string, time.Time) (int, error) { return 0, nil }
-
 // Service — сценарии «Учёбы».
 type Service struct {
-	store   Store
-	rewards Rewards
-	now     func() time.Time
+	store Store
+	now   func() time.Time
 
 	// поисковый индекс строится при первом поиске и перестраивается, когда меняется контент
 	// (seed загружает отдельная команда, пока сервер работает); версия проверяется не чаще refreshEvery
@@ -141,12 +128,9 @@ type Service struct {
 
 const refreshEvery = time.Minute
 
-// New создаёт сервис. rewards nil — XP не начисляется.
-func New(store Store, rewards Rewards) *Service {
-	if rewards == nil {
-		rewards = NoRewards{}
-	}
-	return &Service{store: store, rewards: rewards, now: time.Now, refreshAt: refreshEvery}
+// New создаёт сервис.
+func New(store Store) *Service {
+	return &Service{store: store, now: time.Now, refreshAt: refreshEvery}
 }
 
 // Subject — предмет на главной и в «Учёбе».
@@ -266,12 +250,7 @@ func (s *Service) Section(ctx context.Context, sessionID, sectionID string) (Sec
 // MarkStudied ставит или снимает отметку «Изучено». Повторный вызов ничего не меняет;
 // XP начисляется только за первую отметку раздела.
 func (s *Service) MarkStudied(ctx context.Context, sessionID, sectionID string, studied bool) (xp int, err error) {
-	now := s.now()
-	first, err := s.store.MarkStudied(ctx, sessionID, sectionID, studied, now)
-	if err != nil || !first {
-		return 0, err
-	}
-	return s.rewards.SectionStudied(ctx, sessionID, now)
+	return s.store.MarkStudied(ctx, sessionID, sectionID, studied, s.now())
 }
 
 // Search ищет разделы по названию и тексту; результаты — по убыванию релевантности, не больше limit.

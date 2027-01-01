@@ -156,7 +156,7 @@ func TestQuizTopicTestFromStartToReview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Correct != 2 || res.Total != 4 || res.MistakesAdded != 1 || res.XPAwarded != 0 || res.AttemptID != a.ID {
+	if res.Correct != 2 || res.Total != 4 || res.MistakesAdded != 1 || res.XPAwarded != 10 || res.XPBefore != 0 || res.XPAfter != 10 || res.AttemptID != a.ID {
 		t.Fatalf("итог: %+v", res)
 	}
 	// повторный вызов — тот же итог, счётчики не меняются второй раз

@@ -12,6 +12,7 @@ import (
 	"github.com/DarkIL1ght/M094Diploma/internal/app/kt/kttest"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz"
 	"github.com/DarkIL1ght/M094Diploma/internal/app/quiz/quiztest"
+	"github.com/DarkIL1ght/M094Diploma/internal/app/rewards"
 )
 
 var ctx = context.Background()
@@ -279,7 +280,11 @@ func TestResultBothTracks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.Total != c.total || r.PassPoints != c.pass || r.Passed != c.passed || r.Status != kt.Finished || r.Partial || r.Previous != nil || r.XPAwarded != 0 {
+		xp := rewards.KTPointXP * c.total
+		if c.passed {
+			xp += rewards.KTPassedXP
+		}
+		if r.Total != c.total || r.PassPoints != c.pass || r.Passed != c.passed || r.Status != kt.Finished || r.Partial || r.Previous != nil || r.XPAwarded != xp {
 			t.Errorf("%s, %s: %+v", c.track, c.name, r)
 		}
 		if len(r.Blocks) != len(c.blocks) {

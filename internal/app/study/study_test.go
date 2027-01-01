@@ -30,16 +30,6 @@ func fixture() *studytest.Store {
 		})
 }
 
-type xpRewards struct {
-	calls int
-	err   error
-}
-
-func (r *xpRewards) SectionStudied(context.Context, string, time.Time) (int, error) {
-	r.calls++
-	return 10, r.err
-}
-
 func TestAccuracyNeedsEnoughAnswers(t *testing.T) {
 	if a := (study.Answers{Answered: study.MinAnswers - 1, Correct: 4}).Accuracy(); a != nil {
 		t.Fatalf("при %d ответах точность должна быть null, а не %v", study.MinAnswers-1, *a)
@@ -80,7 +70,7 @@ func TestTopicStatus(t *testing.T) {
 				}
 			}
 			st.AddAnswers(sid, "t", c.answ, c.correct)
-			topics, err := study.New(st, nil).Topics(ctx, sid, "algorithms")
+			topics, err := study.New(st).Topics(ctx, sid, "algorithms")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -93,7 +83,7 @@ func TestTopicStatus(t *testing.T) {
 
 func TestSubjects(t *testing.T) {
 	st := fixture()
-	svc := study.New(st, nil)
+	svc := study.New(st)
 	for _, s := range []string{"s-bubble", "s-quick", "s-merge"} {
 		if _, err := svc.MarkStudied(ctx, sid, s, true); err != nil {
 			t.Fatal(err)
@@ -134,18 +124,18 @@ func TestSubjects(t *testing.T) {
 }
 
 func TestTopicsOfUnknownSubject(t *testing.T) {
-	_, err := study.New(fixture(), nil).Topics(ctx, sid, "physics")
+	_, err := study.New(fixture()).Topics(ctx, sid, "physics")
 	if !errors.Is(err, study.ErrNotFound) {
 		t.Fatalf("ошибка %v", err)
 	}
-	topics, err := study.New(fixture(), nil).Topics(ctx, sid, "tgo")
+	topics, err := study.New(fixture()).Topics(ctx, sid, "tgo")
 	if err != nil || len(topics) != 0 {
 		t.Fatalf("у предмета без тем — пустой список: %v, %v", topics, err)
 	}
 }
 
 func TestTopicContinue(t *testing.T) {
-	svc := study.New(fixture(), nil)
+	svc := study.New(fixture())
 	d, err := svc.Topic(ctx, sid, "t-sort")
 	if err != nil {
 		t.Fatal(err)
@@ -168,7 +158,7 @@ func TestTopicContinue(t *testing.T) {
 }
 
 func TestSectionNeighbours(t *testing.T) {
-	svc := study.New(fixture(), nil)
+	svc := study.New(fixture())
 	mustMark(t, svc, "s-quick", true)
 	cases := map[string][2]string{
 		"s-bubble": {"", "s-quick"},
@@ -195,8 +185,7 @@ func TestSectionNeighbours(t *testing.T) {
 }
 
 func TestStudiedAwardsXPOnce(t *testing.T) {
-	r := &xpRewards{}
-	svc := study.New(fixture(), r)
+	svc := study.New(fixture())
 	steps := []struct {
 		studied bool
 		xp      int
@@ -216,9 +205,6 @@ func TestStudiedAwardsXPOnce(t *testing.T) {
 			t.Fatalf("шаг %d: XP %d, ожидался %d", i, xp, s.xp)
 		}
 	}
-	if r.calls != 1 {
-		t.Fatalf("начислений %d", r.calls)
-	}
 	if _, err := svc.MarkStudied(ctx, sid, "s-none", true); !errors.Is(err, study.ErrNotFound) {
 		t.Fatalf("нет раздела: %v", err)
 	}
@@ -227,17 +213,10 @@ func TestStudiedAwardsXPOnce(t *testing.T) {
 	}
 }
 
-func TestStudiedWithoutRewards(t *testing.T) {
-	xp, err := study.New(fixture(), nil).MarkStudied(ctx, sid, "s-quick", true)
-	if err != nil || xp != 0 {
-		t.Fatalf("без геймификации XP 0: %d, %v", xp, err)
-	}
-}
-
 func TestStoreErrorsPassThrough(t *testing.T) {
 	st := fixture()
 	st.Err = errors.New("база недоступна")
-	svc := study.New(st, nil)
+	svc := study.New(st)
 	checks := map[string]error{}
 	_, checks["Subjects"] = svc.Subjects(ctx, sid)
 	_, checks["Topics"] = svc.Topics(ctx, sid, "algorithms")

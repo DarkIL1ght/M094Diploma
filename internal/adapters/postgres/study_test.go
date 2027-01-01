@@ -68,13 +68,14 @@ func (e studyEnv) answer(t *testing.T, sessionID, question string, answered, cor
 	}
 }
 
+// mark ставит или снимает отметку; true — отметка первая: за неё начислен XP.
 func (e studyEnv) mark(t *testing.T, sessionID, section string, studied bool) bool {
 	t.Helper()
-	first, err := e.st.MarkStudied(context.Background(), sessionID, section, studied, time.Now())
+	xp, err := e.st.MarkStudied(context.Background(), sessionID, section, studied, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return first
+	return xp > 0
 }
 
 func TestStudyTopicsWithProgress(t *testing.T) {
@@ -197,12 +198,12 @@ func TestStudyMarkConcurrentFirstOnce(t *testing.T) {
 	firsts := 0
 	for range 8 {
 		wg.Go(func() {
-			first, err := e.st.MarkStudied(context.Background(), "me", "s-merge", true, time.Now())
+			xp, err := e.st.MarkStudied(context.Background(), "me", "s-merge", true, time.Now())
 			if err != nil {
 				t.Error(err)
 				return
 			}
-			if first {
+			if xp > 0 {
 				mu.Lock()
 				firsts++
 				mu.Unlock()
