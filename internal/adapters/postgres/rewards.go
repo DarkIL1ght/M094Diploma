@@ -210,10 +210,13 @@ func (s *RewardsStore) Profile(ctx context.Context, sessionID string, now time.T
 		from sessions s left join progress p on p.session_id = s.id
 		where s.id = $1`, sessionID).
 		Scan(append(settingsDest(&p.Onboarded, &p.Settings), &p.XP, &p.Streak, &p.BestStreak, &last)...)
+	if err != nil {
+		return profile.Profile{}, err
+	}
 	if last != nil {
 		p.Streak = rewards.CurrentStreak(p.Streak, *last, rewards.Day(now))
 	}
-	return p, err
+	return p, nil
 }
 
 func (s *RewardsStore) UpdateSettings(ctx context.Context, sessionID string, p profile.Patch, now time.Time) (profile.Settings, error) {
